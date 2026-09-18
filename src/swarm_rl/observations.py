@@ -1,0 +1,159 @@
+"""Observation vector construction from local agent sensing and Phyelds field output."""
+
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from swarm_rl.config import ObservationConfig, PhyeldsConfig, SimulationConfig
+from swarm_rl.fields.gradient import FieldOutput
+
+BASE_FEATURES: tuple[str, ...] = (
+    "own_vx",
+    "own_vy",
+    "field_delta",
+    "field_connected",
+    "senses_goal",
+    "neighbour_count",
+    "neighbour_mean_dx",
+    "neighbour_mean_dy",
+    "neighbour_min_distance",
+    "neighbour_mean_vx",
+    "neighbour_mean_vy",
+    "field_local_variation",
+    "field_neighbour_rank",
+    "field_info_age",
+)
+GOAL_ONLY_FEATURES: tuple[str, ...] = ("senses_goal",)
+DISTANCE_FEATURES: tuple[str, ...] = ("field_distance",)
+HINT_FEATURES: tuple[str, ...] = ("descent_dx", "descent_dy")
+
+
+def feature_names(observation: ObservationConfig) -> tuple[str, ...]:
+    if observation.goal_only:
+        return GOAL_ONLY_FEATURES
+    return (
+        BASE_FEATURES
+        + (DISTANCE_FEATURES if observation.include_field_distance else ())
+        + (HINT_FEATURES if observation.include_descent_hint else ())
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class LocalView:
+    """Locally sensed state: own motion plus relative information about neighbours in range."""
+
+    velocity: np.ndarray
+    """Own velocity, already scaled to [-1, 1] by max speed."""
+    neighbour_ids: np.ndarray
+    """Ids of neighbours in communication range (used to join with the field data they sent)."""
+    neighbour_offsets: np.ndarray
+    """(k, 2) positions of neighbours *relative to us* -- a bearing, not a global coordinate."""
+    neighbour_velocities: np.ndarray
+    """(k, 2) neighbour velocities, scaled like our own."""
+
+
+def build_observation(
+    view: LocalView,
+    field: FieldOutput,
+    *,
+    observation: ObservationConfig,
+    phyelds: PhyeldsConfig,
+    simulation: SimulationConfig,
+) -> np.ndarray:
+    """Assemble the fixed-size observation vector. Always float32, always finite."""
+    if observation.goal_only:
+        return np.asarray([1.0 if field.is_source else 0.0], dtype=np.float32)
+
+    radius = simulation.communication_radius
+    count = len(view.neighbour_ids)
+
+    if field.is_connected:
+        normalised_distance = min(field.distance / phyelds.max_distance, 1.0)
+    else:
+        normalised_distance = 1.0  # "no information" reads as maximally far
+    normalised_delta = float(np.clip(field.delta * phyelds.delta_scale, -1.0, 1.0))
+
+    if count:
+        offsets = view.neighbour_offsets
+        distances = np.linalg.norm(offsets, axis=1)
+        mean_offset = offsets.mean(axis=0) / radius
+        mean_velocity = view.neighbour_velocities.mean(axis=0)
+        min_distance = float(distances.min() / radius)
+    else:
+        mean_offset = np.zeros(2, dtype=np.float64)
+        mean_velocity = np.zeros(2, dtype=np.float64)
+        min_distance = 1.0
+
+    features = [
+        float(view.velocity[0]),
+        float(view.velocity[1]),
+        normalised_delta,
+        1.0 if field.is_connected else 0.0,
+        1.0 if field.is_source else 0.0,
+        min(count / observation.max_neighbors_norm, 1.0),
+        float(mean_offset[0]),
+        float(mean_offset[1]),
+        min_distance,
+        float(mean_velocity[0]),
+        float(mean_velocity[1]),
+        _local_variation(field, phyelds),
+        _neighbour_rank(field),
+        min(field.info_age / phyelds.max_age, 1.0) if field.is_connected else 1.0,
+    ]
+
+    if observation.include_field_distance:
+        features.append(normalised_distance)
+    if observation.include_descent_hint:
+        features.extend(_descent_hint(view, field))
+
+    return np.asarray(features, dtype=np.float32)
+
+
+def _local_variation(field: FieldOutput, phyelds: PhyeldsConfig) -> float:
+    """How our estimate compares with the neighbours' -- gradient steepness, sign included."""
+    finite = [value for value in field.neighbour_distances.values() if np.isfinite(value)]
+    if not finite or not field.is_connected:
+        return 0.0
+    difference = (float(np.mean(finite)) - field.distance) / phyelds.max_distance
+    return float(np.clip(difference, -1.0, 1.0))
+
+
+def _neighbour_rank(field: FieldOutput) -> float:
+    """Fraction of the neighbours we are closer to the goal than -- ordinal, no absolute scale.
+
+    1.0 means nobody around us reports a better estimate (we are the local minimum), 0.0 that
+    everybody does. Purely a comparison of received values against our own, so it survives
+    ``include_field_distance: false``: it says *where in the neighbourhood* we sit without ever
+    revealing how far the goal actually is. A neutral 0.5 stands for "no basis for comparison".
+    """
+    finite = [value for value in field.neighbour_distances.values() if np.isfinite(value)]
+    if not finite or not field.is_connected:
+        return 0.5
+    return float(np.mean([value > field.distance for value in finite]))
+
+
+def _descent_hint(view: LocalView, field: FieldOutput) -> tuple[float, float]:
+    """Unit vector toward the neighbour reporting the lowest field value.
+
+    Built purely from values neighbours transmitted and their relative bearings, both of which are
+    locally available. It is the single most actionable feature, which is exactly why turning it
+    off (``include_descent_hint: false``) is the interesting ablation.
+    """
+    best_id, best_value = None, np.inf
+    for neighbour_id, value in field.neighbour_distances.items():
+        if np.isfinite(value) and value < best_value:
+            best_id, best_value = neighbour_id, value
+    if best_id is None or best_value >= field.distance:
+        return 0.0, 0.0
+
+    matches = np.flatnonzero(view.neighbour_ids == best_id)
+    if matches.size == 0:
+        return 0.0, 0.0
+    offset = view.neighbour_offsets[matches[0]]
+    norm = float(np.linalg.norm(offset))
+    if norm < 1e-9:
+        return 0.0, 0.0
+    return float(offset[0] / norm), float(offset[1] / norm)

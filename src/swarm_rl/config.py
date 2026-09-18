@@ -1,0 +1,151 @@
+"""Typed configuration, loaded from YAML.
+
+Uses the pydantic that ``phyelds`` already pins, so no extra validation dependency is added.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Base(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class SimulationConfig(_Base):
+    """The physical world. Mesa owns all of this; none of it reaches a learner directly."""
+
+    agents: int = 100
+    environment_size: tuple[float, float] = (100.0, 100.0)
+    max_steps: int = 2000
+    communication_radius: float = 15.0
+    max_speed: float = 1.0
+    dt: float = 1.0
+    goal: tuple[float, float] = (80.0, 80.0)
+    goal_sensing_radius: float = 12.0
+    goal_region_radius: float = 5.0
+    goal_drift_after: int = 0
+    """Step from which the goal starts drifting. ``0`` keeps it still for the whole run."""
+    goal_drift_velocity: tuple[float, float] = (-0.05, -0.05)
+    """Goal velocity once the drift starts, in units per step. Slow on purpose: the swarm has to
+    *track* it, not chase it. The goal bounces off the walls, so it keeps moving for the whole run.
+    """
+    spawn_region: tuple[float, float, float, float] | None = None
+    """(x_min, y_min, x_max, y_max) for the initial scatter; ``None`` scatters everywhere."""
+
+
+class PhyeldsConfig(_Base):
+    """Normalisation applied to the field outputs before they reach an observation."""
+
+    max_distance: float = 200.0
+    delta_scale: float = 1.0
+    max_age: float = 20.0
+    """Rounds after which the information behind an estimate counts as fully stale."""
+
+
+class ObservationConfig(_Base):
+    goal_only: bool = False
+    """Degenerate baseline: the agent perceives *only* its own goal sensor, nothing else.
+
+    A one-bit observation that is 0 for almost every agent, so the problem collapses to a
+    (two-context) bandit: there is no state to act on and no gradient to follow. It is the floor
+    every other condition has to beat -- if a learner matches it, the field bought us nothing.
+    Overrides every other flag in this section.
+    """
+    include_field_distance: bool = True
+    """The absolute field estimate, normalised.
+
+    It is the output of the collective computation, not simulator state, so it leaks nothing --
+    but it hands the policy a global progress level that a hop-by-hop gradient never needed.
+    Turning it off (``configs/ablation_no_distance.yaml``) leaves only *relative* field
+    information: the temporal delta, the variation against the neighbours, the neighbour rank
+    and (if enabled) the descent hint.
+    """
+    include_descent_hint: bool = True
+    """Unit vector toward the neighbour with the lowest field value.
+
+    Locally computable (neighbour field values x relative bearings), but it makes the task much
+    easier -- the interesting ablation is to turn it off.
+    """
+    max_neighbors_norm: float = 10.0
+
+
+class RewardConfig(_Base):
+    kind: Literal["delta", "neg_distance"] = "delta"
+    disconnected_value: float = -1.0
+    """Reward for an agent the field has not reached.
+
+    This must be at least as bad as the worst connected reward. A neutral 0.0 makes
+    *disconnecting from the swarm* more attractive than receiving a worsening estimate, and
+    agents promptly learn to scatter -- the field fragments and the experiment is meaningless.
+    """
+    clip: float = 1.0
+
+
+class RLConfig(_Base):
+    algorithm: Literal["td3", "dqn", "tabular", "random"] = "td3"
+    gamma: float = 0.95
+    hidden: tuple[int, ...] = (64, 64)
+    batch_size: int = 64
+    buffer_size: int = 10_000
+    warmup_steps: int = 500
+    update_every: int = 4
+    updates_per_call: int = 1
+    tau: float = 0.005
+
+    # TD3
+    lr_actor: float = 3.0e-4
+    lr_critic: float = 3.0e-4
+    policy_delay: int = 2
+    policy_noise: float = 0.2
+    noise_clip: float = 0.5
+    sigma_init: float = 0.6
+    sigma_end: float = 0.1
+    annealing_num_steps: int = 1500
+
+    # DQN / tabular
+    lr: float = 1.0e-3
+    eps_init: float = 1.0
+    eps_end: float = 0.05
+    double_dqn: bool = True
+    tabular_bins: int = 6
+    tabular_lr: float = 0.1
+
+
+class LoggingConfig(_Base):
+    log_every: int = 20
+    out_dir: str = "runs"
+    snapshot_every: int = 10
+    """Steps between position snapshots written for the animation (0 disables)."""
+
+
+class Config(_Base):
+    seed: int = 42
+    simulation: SimulationConfig = Field(default_factory=SimulationConfig)
+    phyelds: PhyeldsConfig = Field(default_factory=PhyeldsConfig)
+    observation: ObservationConfig = Field(default_factory=ObservationConfig)
+    reward: RewardConfig = Field(default_factory=RewardConfig)
+    rl: RLConfig = Field(default_factory=RLConfig)
+    logging: LoggingConfig = Field(default_factory=LoggingConfig)
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> Config:
+        with open(path, encoding="utf-8") as handle:
+            raw: dict[str, Any] = yaml.safe_load(handle) or {}
+        return cls.model_validate(raw)
+
+    def with_overrides(self, **overrides: Any) -> Config:
+        """Shallow override of top-level sections, e.g. ``cfg.with_overrides(seed=1)``."""
+        data = self.model_dump()
+        for key, value in overrides.items():
+            if value is None:
+                continue
+            if isinstance(value, dict) and isinstance(data.get(key), dict):
+                data[key] = {**data[key], **value}
+            else:
+                data[key] = value
+        return Config.model_validate(data)

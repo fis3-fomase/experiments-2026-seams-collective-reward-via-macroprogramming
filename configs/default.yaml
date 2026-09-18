@@ -1,0 +1,51 @@
+# Default experiment: 100 agents, independent online TD3, Phyelds gradient toward one goal.
+seed: 42
+
+simulation:
+  agents: 100
+  environment_size: [100.0, 100.0]
+  max_steps: 2000
+  communication_radius: 15.0
+  max_speed: 1.0
+  dt: 1.0
+  goal: [80.0, 80.0]
+  goal_sensing_radius: 12.0  # only agents this close to the goal become field sources
+  goal_region_radius: 5.0    # evaluation only: "reached the goal" radius
+  spawn_region: null        # scatter over the whole environment, so ~3 agents can sense the goal
+
+phyelds:
+  max_distance: 200.0        # clip/normalisation for the distributed distance estimate
+  delta_scale: 1.0
+
+observation:
+  include_descent_hint: false
+  max_neighbors_norm: 10.0
+
+reward:
+  kind: delta                # delta | neg_distance -- both derived from the Phyelds field only
+  disconnected_value: -1.0   # never let losing the field pay better than a worsening estimate
+  clip: 1.0
+
+rl:
+  algorithm: td3
+  gamma: 0.95
+  hidden: [64, 64]
+  batch_size: 64
+  buffer_size: 10000
+  warmup_steps: 500
+  update_every: 4            # fixed round-robin cohorts: agent updates when step % k == id % k
+  updates_per_call: 1
+  tau: 0.005
+  lr_actor: 0.0003
+  lr_critic: 0.0003
+  policy_delay: 2
+  policy_noise: 0.2
+  noise_clip: 0.5
+  sigma_init: 0.6
+  sigma_end: 0.1
+  annealing_num_steps: 1500
+
+logging:
+  log_every: 20
+  out_dir: runs
+  snapshot_every: 10

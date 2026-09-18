@@ -1,0 +1,39 @@
+[project]
+name = "swarm-rl-collective-reward"
+version = "0.1.0"
+description = "Independent online RL on a collectively computed Phyelds field, simulated with Mesa"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "phyelds>=7.1.1",
+    "mesa>=3.5.1",
+    "torch>=2.6",
+    "torchrl>=0.9",
+    "tensordict>=0.9",
+    "numpy>=1.26",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+# ipyvue 3.0 switched to Vue 3, where `Vue.use` no longer exists, but Solara's bundled
+# vue-grid-layout asset still calls it -- the dashboard's component panel then fails to render
+# with "GlobalVue.use is not a function". Pin the Vue 2 line until Solara ships a Vue 3 build.
+viz = ["mesa[viz]>=3.5.1", "ipyvue<3", "ipyvuetify<3"]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/swarm_rl"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
