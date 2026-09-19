@@ -36,6 +36,14 @@ class SimulationConfig(_Base):
     """
     spawn_region: tuple[float, float, float, float] | None = None
     """(x_min, y_min, x_max, y_max) for the initial scatter; ``None`` scatters everywhere."""
+    obstacles: tuple[tuple[float, float, float, float], ...] = ()
+    """Axis-aligned rectangles (x_min, y_min, x_max, y_max), same convention as ``spawn_region``.
+
+    An obstacle blocks two things: movement through it, and radio links crossing it. The second is
+    what turns the field into a *geodesic* distance -- the gradient has to go around.
+    """
+    obstacle_sensing_radius: float = 4.0
+    """Range of the local proximity sensor. Within it a node branches out of the field entirely."""
 
 
 class PhyeldsConfig(_Base):
@@ -49,12 +57,11 @@ class PhyeldsConfig(_Base):
 
 class ObservationConfig(_Base):
     goal_only: bool = False
-    """Degenerate baseline: the agent perceives *only* its own goal sensor, nothing else.
+    """Degenerate baseline: the agent perceives *only* its own sensors -- goal bit, obstacle bit.
 
-    A one-bit observation that is 0 for almost every agent, so the problem collapses to a
-    (two-context) bandit: there is no state to act on and no gradient to follow. It is the floor
-    every other condition has to beat -- if a learner matches it, the field bought us nothing.
-    Overrides every other flag in this section.
+    Both are 0 for almost every agent, so the problem collapses to a bandit: there is no state to
+    act on and no gradient to follow. It is the floor every other condition has to beat -- if a
+    learner matches it, the field bought us nothing. Overrides every other flag in this section.
     """
     include_field_distance: bool = True
     """The absolute field estimate, normalised.

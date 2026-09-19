@@ -22,6 +22,9 @@ class Environment:
     communication_radius: float
     max_speed: float
     dt: float
+    obstacles: np.ndarray
+    """(k, 4) array of (x_min, y_min, x_max, y_max) rectangles. Empty when there are none."""
+    obstacle_sensing_radius: float
 
     @classmethod
     def from_config(cls, config: SimulationConfig) -> Environment:
@@ -34,6 +37,8 @@ class Environment:
             communication_radius=config.communication_radius,
             max_speed=config.max_speed,
             dt=config.dt,
+            obstacles=np.asarray(config.obstacles, dtype=np.float64).reshape(-1, 4),
+            obstacle_sensing_radius=config.obstacle_sensing_radius,
         )
 
     @property
@@ -56,6 +61,44 @@ class Environment:
         self.goal[:] = self.clip_position(self.goal + velocity * self.dt)
         return velocity
 
+    # --- obstacles -----------------------------------------------------------------------------
+
+    def clearance(self, position: np.ndarray) -> float:
+        """Distance to the nearest obstacle, ``0.0`` inside one and ``inf`` when there are none."""
+        if self.obstacles.size == 0:
+            return float("inf")
+        dx = np.maximum(self.obstacles[:, 0] - position[0], position[0] - self.obstacles[:, 2])
+        dy = np.maximum(self.obstacles[:, 1] - position[1], position[1] - self.obstacles[:, 3])
+        return float(np.hypot(np.maximum(dx, 0.0), np.maximum(dy, 0.0)).min())
+
+    def senses_obstacle(self, position: np.ndarray) -> bool:
+        """Local sensing: is an obstacle within reach of our proximity sensor?
+
+        The twin of ``senses_goal``: one bit, produced by the agent's own hardware. It is what the
+        aggregate program branches on, so a node that feels an obstacle stops relaying the field.
+        """
+        return bool(self.clearance(position) <= self.obstacle_sensing_radius)
+
+    def occluded_links(self, positions: np.ndarray) -> np.ndarray:
+        """(n, n) mask of links whose straight line crosses an obstacle. Radio does not pass walls.
+
+        This is what makes the collective estimate a geodesic distance rather than a Euclidean one.
+        """
+        n = len(positions)
+        if self.obstacles.size == 0 or n == 0:
+            return np.zeros((n, n), dtype=bool)
+        # ponytail: 5-point sampling along each link. Exact segment/AABB clipping only if an
+        # obstacle ever gets thinner than a fifth of the communication radius.
+        t = np.linspace(0.0, 1.0, 5).reshape(-1, 1, 1, 1)
+        points = positions[None, :, None, :] * (1.0 - t) + positions[None, None, :, :] * t
+        inside = np.zeros(points.shape[:3], dtype=bool)
+        for x_min, y_min, x_max, y_max in self.obstacles:
+            inside |= (
+                (points[..., 0] >= x_min) & (points[..., 0] <= x_max)
+                & (points[..., 1] >= y_min) & (points[..., 1] <= y_max)
+            )
+        return inside.any(axis=0)
+
     def senses_goal(self, position: np.ndarray) -> bool:
         """Local sensing: is this agent close enough to detect the goal itself?
 
@@ -69,7 +112,12 @@ class Environment:
         """Apply a velocity command, returning the new (position, velocity)."""
         command = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
         velocity = command * self.max_speed
-        return self.clip_position(position + velocity * self.dt), velocity
+        target = self.clip_position(position + velocity * self.dt)
+        # Walking into an obstacle simply does not move the agent. One step is at most `max_speed`
+        # long and obstacles are far wider, so there is nothing to tunnel through.
+        if self.clearance(target) <= 0.0:
+            return position, np.zeros(2, dtype=np.float64)
+        return target, velocity
 
     # --- evaluation only, never part of an observation or reward -------------------------------
 

@@ -6,16 +6,33 @@ Provides interactive controls for model parameters, algorithms, rewards, and goa
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import solara
 from matplotlib.figure import Figure
+from matplotlib.patches import Rectangle
 from mesa.visualization import Slider, SolaraViz
 from mesa.visualization.utils import update_counter
 
 from swarm_rl.config import Config
+from swarm_rl.rl.discrete_actions import ACTION_NAMES
+from swarm_rl.rl.q_learning import TabularQLearner
 from swarm_rl.simulation import SwarmModel
 
 SQRT2 = float(np.sqrt(2.0))
+CONFIGS = Path(__file__).resolve().parents[3] / "configs"
+SCENARIOS = sorted(path.stem for path in CONFIGS.glob("*.yaml"))
+
+
+def _tuned(**controls: float) -> dict[str, float]:
+    """Keep only the sliders the user actually moved; a negative one means "ask the scenario".
+
+    Sliders have to carry *some* value, and a fixed default would silently overwrite what the
+    scenario file says -- picking ``obstacles`` would give 40 agents instead of the 150 written
+    in it. Their floor is below zero, and there it is not an override at all.
+    """
+    return {name: value for name, value in controls.items() if value >= 0}
 
 
 class DashboardModel(SwarmModel):
@@ -27,37 +44,49 @@ class DashboardModel(SwarmModel):
 
     def __init__(
         self,
-        agents: int = 40,
-        communication_radius: float = 15.0,
-        goal_sensing_radius: float = 12.0,
+        # Not ``scenario``: Mesa reserves that name on a Model and injects its own Scenario object.
+        scenario_file: str = "default",
+        agents: int = -1,
+        communication_radius: float = -1.0,
+        goal_sensing_radius: float = -1.0,
+        obstacle_sensing_radius: float = -1.0,
         algorithm: str = "tabular",
         reward_kind: str = "delta",
-        field_distance: bool = True,
-        descent_hint: bool = True,
-        goal_only: bool = False,
-        goal_drift_after: int = 0,
+        goal_drift_after: int = -1,
         goal_drift_speed: float = 0.05,
+        eps_init: float = 1.0,
+        eps_end: float = 0.05,
+        tabular_lr: float = 0.1,
         seed: int = 42,
     ):
-        config = Config().with_overrides(
+        simulation = _tuned(
+            agents=int(agents),
+            communication_radius=float(communication_radius),
+            goal_sensing_radius=float(goal_sensing_radius),
+            obstacle_sensing_radius=float(obstacle_sensing_radius),
+        )
+        if goal_drift_after >= 0:
+            # One slider, fixed diagonal heading: the goal starts in the top-right corner,
+            # so drifting back toward the middle is what the swarm has to track.
+            simulation["goal_drift_after"] = int(goal_drift_after)
+            simulation["goal_drift_velocity"] = (-float(goal_drift_speed) / SQRT2,
+                                                 -float(goal_drift_speed) / SQRT2)
+        config = Config.from_yaml(CONFIGS / f"{scenario_file}.yaml").with_overrides(
             seed=int(seed),
-            simulation={
-                "agents": int(agents),
-                "communication_radius": float(communication_radius),
-                "goal_sensing_radius": float(goal_sensing_radius),
-                "goal_drift_after": int(goal_drift_after),
-                # One slider, fixed diagonal heading: the goal starts in the top-right corner,
-                # so drifting back toward the middle is what the swarm has to track.
-                "goal_drift_velocity": (-float(goal_drift_speed) / SQRT2,
-                                        -float(goal_drift_speed) / SQRT2),
-            },
-            observation={
-                "goal_only": bool(goal_only),
-                "include_field_distance": bool(field_distance),
-                "include_descent_hint": bool(descent_hint),
-            },
+            simulation=simulation,
+            # For now the dashboard runs one observation only: the agent's own two sensor bits,
+            # goal and obstacle. No picker, so no scenario can quietly change what is on screen.
+            observation={"goal_only": True},
             reward={"kind": reward_kind},
-            rl={"algorithm": algorithm, "warmup_steps": 100},
+            rl={
+                "algorithm": algorithm,
+                "warmup_steps": 100,
+                "eps_init": float(eps_init),
+                # An end above the start makes the annealing decrement negative, and epsilon then
+                # grows without bound instead of decaying.
+                "eps_end": min(float(eps_end), float(eps_init)),
+                "tabular_lr": float(tabular_lr),
+            },
             logging={"log_every": 1},
         )
         super().__init__(config)
@@ -81,6 +110,21 @@ def SwarmSpace(model: SwarmModel):
         [agent.field.distance if agent.field else np.inf for agent in model.swarm]
     )
     sources = np.array([bool(agent.field and agent.field.is_source) for agent in model.swarm])
+    obstructed = np.array(
+        [bool(agent.field and agent.field.is_obstructed) for agent in model.swarm]
+    )
+
+    reach = environment.obstacle_sensing_radius
+    for x_min, y_min, x_max, y_max in environment.obstacles:
+        # The band an agent can feel the wall from, drawn around the wall itself.
+        axis.add_patch(
+            Rectangle((x_min - reach, y_min - reach), x_max - x_min + 2 * reach,
+                      y_max - y_min + 2 * reach, facecolor="0.85", edgecolor="none", zorder=0)
+        )
+        axis.add_patch(
+            Rectangle((x_min, y_min), x_max - x_min, y_max - y_min, facecolor="0.55",
+                      edgecolor="0.3", zorder=1)
+        )
 
     finite = estimates[np.isfinite(estimates)]
     vmax = float(finite.max()) if finite.size else 1.0
@@ -88,14 +132,20 @@ def SwarmSpace(model: SwarmModel):
     # "no information" is a different state from "very far away".
     reached = np.isfinite(estimates)
 
-    if (~reached).any():
-        axis.scatter(positions[~reached, 0], positions[~reached, 1], s=26, color="lightgrey",
+    if (~reached & ~obstructed).any():
+        axis.scatter(positions[~reached & ~obstructed, 0], positions[~reached & ~obstructed, 1],
+                     s=26, color="lightgrey",
                      label="not reached by the field")
     scatter = None
     if reached.any():
         scatter = axis.scatter(positions[reached, 0], positions[reached, 1],
                                c=estimates[reached], cmap="viridis_r", vmin=0.0,
                                vmax=max(vmax, 1e-6), s=30)
+    if obstructed.any():
+        # Obstructed agents are unreached too, but for a different reason: they branched out of the
+        # field themselves. Drawn apart so the two are not confused.
+        axis.scatter(positions[obstructed, 0], positions[obstructed, 1], s=45, marker="x",
+                     color="0.25", linewidths=1.2, label="against an obstacle (branched out)")
     if sources.any():
         axis.scatter(positions[sources, 0], positions[sources, 1], s=95, facecolors="none",
                      edgecolors="red", linewidths=1.6, label="senses the goal (source)")
@@ -108,6 +158,7 @@ def SwarmSpace(model: SwarmModel):
     axis.set_title(
         f"step {model.steps}  |  coverage {metrics.get('field_coverage', 0):.0%}  |  "
         f"sources {metrics.get('n_sources', 0):.0f}  |  "
+        f"blocked {metrics.get('agents_obstructed', 0):.0f}  |  "
         f"at wall {metrics.get('boundary_pinned', 0):.0%}",
         fontsize=10,
     )
@@ -155,12 +206,110 @@ def FieldMetrics(model: SwarmModel):
     solara.FigureMatplotlib(figure, format="png")
 
 
+MAX_Q_ROWS = 16
+"""How many states the Q panel shows; the 5-feature layouts have thousands of them."""
+
+
+@solara.component
+def MeanQTable(model: SwarmModel):
+    """The swarm's Q table, averaged over the independent learners (tabular runs only)."""
+    update_counter.get()
+
+    learners = [
+        agent.learner for agent in model.swarm if isinstance(agent.learner, TabularQLearner)
+    ]
+    if not learners:
+        solara.Markdown("*The mean Q table is only defined for the tabular learner.*")
+        return
+
+    table = np.mean([learner.q_table for learner in learners], axis=0)
+    # Untouched states are all-zero rows; showing them would bury the handful actually visited.
+    visited = np.flatnonzero(np.abs(table).sum(axis=1) > 0)
+    if visited.size == 0:
+        solara.Markdown("*No state visited yet -- run a few steps.*")
+        return
+    rows = visited[np.argsort(-np.abs(table[visited]).max(axis=1))[:MAX_Q_ROWS]]
+    shown = table[rows]
+
+    figure = Figure(figsize=(5.5, 0.34 * len(rows) + 1.6), layout="constrained")
+    axis = figure.subplots()
+    limit = max(float(np.abs(shown).max()), 1e-6)
+    image = axis.imshow(shown, cmap="RdBu_r", vmin=-limit, vmax=limit, aspect="auto")
+    for row in range(shown.shape[0]):
+        best = int(shown[row].argmax())
+        for column in range(shown.shape[1]):
+            axis.text(column, row, f"{shown[row, column]:+.2f}", ha="center", va="center",
+                      fontsize=7, fontweight="bold" if column == best else "normal")
+
+    axis.set_xticks(range(len(ACTION_NAMES)), ACTION_NAMES, fontsize=7)
+    axis.set_yticks(range(len(rows)),
+                    [_state_label(learners[0], model.features, index) for index in rows],
+                    fontsize=7)
+    axis.set_title(
+        f"Mean Q over {len(learners)} learners  |  "
+        f"{visited.size}/{table.shape[0]} states visited  |  greedy action in bold",
+        fontsize=9,
+    )
+    bar = figure.colorbar(image, ax=axis, shrink=0.85)
+    bar.ax.tick_params(labelsize=7)
+    solara.FigureMatplotlib(figure, format="png")
+
+
+@solara.component
+def LearningTrace(model: SwarmModel):
+    """What the Q values are being moved by: the step size, the noise, and the TD error."""
+    update_counter.get()
+
+    rl = model.config.rl
+    epsilon = np.mean([getattr(agent.learner, "_eps", np.nan) for agent in model.swarm])
+    solara.Markdown(
+        f"**alpha** {rl.tabular_lr:.3f} (fixed) &nbsp;|&nbsp; "
+        f"**epsilon** {epsilon:.3f} (from {rl.eps_init:.2f} down to {rl.eps_end:.2f} "
+        f"over {rl.annealing_num_steps} steps) &nbsp;|&nbsp; **gamma** {rl.gamma:.2f}"
+    )
+
+    figure = Figure(figsize=(5.5, 2.6), layout="constrained")
+    axis = figure.subplots()
+    frame = model.datacollector.get_model_vars_dataframe()
+    for column, label, colour in (("exploration", "epsilon", "tab:orange"),
+                                  ("loss_q", "|TD error|", "tab:blue")):
+        if column in frame and frame[column].notna().any():
+            values = frame[column].dropna()
+            axis.plot(values.index, values.to_numpy(), label=label, linewidth=1.3, color=colour)
+    axis.axhline(rl.tabular_lr, color="grey", linestyle=":", linewidth=1.0, label="alpha")
+    axis.set_xlabel("simulation step", fontsize=9)
+    axis.tick_params(labelsize=8)
+    axis.legend(fontsize=7, loc="upper right", framealpha=0.85, borderpad=0.3)
+    solara.FigureMatplotlib(figure, format="png")
+
+
+def _state_label(learner: TabularQLearner, features: tuple[str, ...], state: int) -> str:
+    """Undo ``_state_index``: back to the value interval each discretised feature falls in."""
+    parts = []
+    for position in reversed(learner.feature_indices):
+        state, bin_index = divmod(state, learner.bins)
+        low = -1.0 + 2.0 * bin_index / learner.bins
+        parts.append(f"{features[position]}[{low:+.1f},{low + 2.0 / learner.bins:+.1f}]")
+    return ", ".join(reversed(parts))
+
+
 model_params = {
-    "agents": Slider("Agents", value=40, min=10, max=150, step=10),
-    "communication_radius": Slider("Communication radius", value=15.0, min=5.0, max=30.0,
-                                   step=1.0, dtype=float),
-    "goal_sensing_radius": Slider("Goal sensing radius", value=12.0, min=4.0, max=40.0,
-                                  step=1.0, dtype=float),
+    "scenario_file": {
+        "type": "Select",
+        "label": "Scenario (sliders left at -1 follow it)",
+        "value": "default",
+        "values": SCENARIOS,
+    },
+    # Every slider below sits at -1 by default, which is "use the scenario file". Move one and
+    # it becomes an override; press Reset and the model is rebuilt from the file plus whatever
+    # you moved. Labels stay short so they fit on one line next to the slider.
+    "agents": Slider("Agents (-1 = auto)", value=-1, min=-1, max=150, step=1),
+    "communication_radius": Slider("Comm. radius (-1 = auto)", value=-1.0,
+                                   min=-1.0, max=30.0, step=1.0, dtype=float),
+    "goal_sensing_radius": Slider("Goal radius (-1 = auto)", value=-1.0,
+                                  min=-1.0, max=40.0, step=1.0, dtype=float),
+    "obstacle_sensing_radius": Slider("Obstacle radius (-1 = auto)",
+                                      value=-1.0, min=-1.0, max=15.0, step=1.0, dtype=float),
     "algorithm": {
         "type": "Select",
         "label": "Learner",
@@ -173,31 +322,24 @@ model_params = {
         "value": "delta",
         "values": ["delta", "neg_distance"],
     },
-    "field_distance": {
-        "type": "Checkbox",
-        "label": "Observation: absolute field estimate",
-        "value": True,
-    },
-    "descent_hint": {
-        "type": "Checkbox",
-        "label": "Observation: descent hint",
-        "value": True,
-    },
-    "goal_drift_after": Slider("Goal starts drifting at step (0 = never)", value=0, min=0,
-                               max=400, step=25),
-    "goal_drift_speed": Slider("Goal drift speed", value=0.05, min=0.0, max=0.5, step=0.05,
+    # -1 keeps the scenario's own value here too; 0 pins the goal in place.
+    "goal_drift_after": Slider("Drift start (-1 auto, 0 off)",
+                               value=-1, min=-1, max=400, step=1),
+    "goal_drift_speed": Slider("Drift speed", value=0.05, min=0.0, max=0.5, step=0.05,
                                dtype=float),
-    "goal_only": {
-        "type": "Checkbox",
-        "label": "Observation: goal sensor only (bandit baseline)",
-        "value": False,
-    },
+    "eps_init": Slider("Epsilon start", value=1.0, min=0.0, max=1.0, step=0.05,
+                       dtype=float),
+    "eps_end": Slider("Epsilon floor", value=0.05, min=0.0, max=1.0, step=0.05,
+                      dtype=float),
+    "tabular_lr": Slider("Alpha (tabular step size)", value=0.1, min=0.01, max=1.0, step=0.01,
+                         dtype=float),
     "seed": Slider("Seed", value=42, min=0, max=100, step=1),
 }
 
 page = SolaraViz(
     DashboardModel(),
-    components=[SwarmSpace, FieldMetrics],
+    components=[(SwarmSpace, 0), (FieldMetrics, 0),
+                (MeanQTable, 1), (LearningTrace, 1)],
     model_params=model_params,
     name="Swarm RL on a Phyelds field",
 )

@@ -16,9 +16,6 @@ from swarm_rl.config import RLConfig
 @dataclass(frozen=True, slots=True)
 class ActionSample:
     """What the environment applies, and what the replay buffer stores.
-
-    These differ for the discrete learners: Mesa needs a velocity vector while the buffer needs
-    the action index that produced it.
     """
 
     env: np.ndarray
@@ -69,9 +66,6 @@ class AgentLearner(ABC):
 
 class LearnerPool(Protocol):
     """How the simulation drives a population of learners.
-
-    This seam exists so the update schedule -- or a fully vectorised implementation -- can change
-    without touching the Mesa layer.
     """
 
     def act_all(
@@ -91,8 +85,7 @@ class RoundRobinPool:
     """Independent learners with staggered updates.
 
     Every learner updates exactly once every ``update_every`` steps, on a cohort fixed by agent id
-    (``agent_id % update_every``). Fixing the cohort rather than resampling it keeps the number of
-    updates identical across agents and the whole run reproducible.
+    (``agent_id % update_every``).
     """
 
     def __init__(self, learners: Mapping[int, AgentLearner], update_every: int = 1) -> None:

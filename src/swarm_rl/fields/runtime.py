@@ -21,11 +21,7 @@ class MesaNodeContext(NodeContext):
 
 
 class AggregateRuntime:
-    """Runs one round of an aggregate program for every node, keeping per-node field state.
-
-    The runtime owns two pieces of per-node memory, exactly as a real device would:
-    its ``state`` (what ``remember`` persisted) and its ``outbox`` (what neighbours may read).
-    """
+    """Runs one round of an aggregate program for every node, keeping per-node field state.    """
 
     def __init__(self, program: Callable[[], Any] = goal_gradient) -> None:
         self.program = program

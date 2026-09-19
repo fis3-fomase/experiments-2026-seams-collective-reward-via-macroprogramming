@@ -1,0 +1,54 @@
+# Obstacle scenario: three walls anchored to alternating sides, leaving an S-shaped corridor
+# between the bottom of the arena and the goal in the top right.
+#
+# A wall blocks radio as well as bodies, and any agent that feels one branches out of the
+# aggregate program, so the distributed estimate is a *geodesic* distance: it counts the length
+# of the serpentine, not the straight line. Following that field is what walks the swarm through
+# the S -- the only thing an agent knows about a wall is one proximity bit.
+seed: 42
+
+simulation:
+  agents: 150
+  environment_size: [100.0, 100.0]
+  max_steps: 2000
+  communication_radius: 15.0
+  max_speed: 1.0
+  dt: 1.0
+  goal: [80.0, 80.0]
+  goal_sensing_radius: 12.0
+  goal_region_radius: 5.0
+  spawn_region: null         # scatter everywhere: a handful of agents must still see the goal
+  obstacles:                      # gaps alternate right / left / right -> an S-shaped corridor
+    - [0.0, 22.0, 70.0, 30.0]     # from the left wall, gap at x > 70
+    - [30.0, 47.0, 100.0, 55.0]   # from the right wall, gap at x < 30
+    - [0.0, 72.0, 70.0, 80.0]     # from the left wall, gap at x > 70
+  obstacle_sensing_radius: 4.0
+
+phyelds:
+  max_distance: 200.0
+  delta_scale: 1.0
+
+observation:
+  include_descent_hint: false  # the hint now points along the detour, which is the whole point
+  max_neighbors_norm: 10.0
+
+reward:
+  kind: delta
+  disconnected_value: -1.0    # also what an obstructed agent gets: touching the wall is the worst
+  clip: 1.0
+
+rl:
+  algorithm: tabular
+  gamma: 0.95
+  eps_init: 1.0
+  eps_end: 0.05
+  tabular_bins: 6
+  tabular_lr: 0.1
+  annealing_num_steps: 1500
+  update_every: 4
+  warmup_steps: 500
+
+logging:
+  log_every: 20
+  out_dir: runs
+  snapshot_every: 10

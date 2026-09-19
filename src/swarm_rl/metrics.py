@@ -73,6 +73,7 @@ def collective_metrics(
         "agents_in_goal_region": float((true_distances <= goal_region_radius).sum()),
         "field_coverage": float(connected.mean()),
         "n_sources": float(sum(1 for f in fields if f.is_source)),
+        "agents_obstructed": float(sum(1 for f in fields if f.is_obstructed)),
         "connected_components": float(components),
         "mean_degree": mean_degree,
         "agents_near_goal": float((true_distances <= 3.0 * goal_region_radius).sum()),

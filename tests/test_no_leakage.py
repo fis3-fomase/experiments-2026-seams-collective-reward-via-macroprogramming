@@ -120,19 +120,21 @@ def test_observation_without_the_absolute_field_value_keeps_only_relative_inform
     assert rank == pytest.approx(0.5)
 
 
-def test_goal_only_observation_is_a_single_bit():
-    """The bandit baseline: one feature, and it is the agent's own goal sensor."""
+def test_goal_only_observation_is_the_agents_own_sensors():
+    """The bandit baseline: two bits, and both come from the agent's own hardware."""
     bandit = ObservationConfig(goal_only=True)
-    assert feature_names(bandit) == ("senses_goal",)
+    assert feature_names(bandit) == ("senses_goal", "senses_obstacle")
 
     view = _view(np.random.default_rng(3))
     field = FieldOutput(distance=12.0, delta=0.4, is_source=False, neighbour_distances={1: 9.0})
     sensing = FieldOutput(distance=0.0, delta=0.0, is_source=True, neighbour_distances={1: 9.0})
+    blocked = FieldOutput(distance=float("inf"), delta=0.0, is_source=False, is_obstructed=True)
     build = lambda f: build_observation(
         view, f, observation=bandit, phyelds=PhyeldsConfig(), simulation=SimulationConfig()
     )
-    assert build(field).tolist() == [0.0]
-    assert build(sensing).tolist() == [1.0]
+    assert build(field).tolist() == [0.0, 0.0]
+    assert build(sensing).tolist() == [1.0, 0.0]
+    assert build(blocked).tolist() == [0.0, 1.0]
 
 
 def test_info_age_reaches_the_observation_and_saturates():

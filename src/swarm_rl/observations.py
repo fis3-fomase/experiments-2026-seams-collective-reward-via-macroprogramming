@@ -25,8 +25,9 @@ BASE_FEATURES: tuple[str, ...] = (
     "field_local_variation",
     "field_neighbour_rank",
     "field_info_age",
+    "senses_obstacle",
 )
-GOAL_ONLY_FEATURES: tuple[str, ...] = ("senses_goal",)
+GOAL_ONLY_FEATURES: tuple[str, ...] = ("senses_goal", "senses_obstacle")
 DISTANCE_FEATURES: tuple[str, ...] = ("field_distance",)
 HINT_FEATURES: tuple[str, ...] = ("descent_dx", "descent_dy")
 
@@ -65,7 +66,12 @@ def build_observation(
 ) -> np.ndarray:
     """Assemble the fixed-size observation vector. Always float32, always finite."""
     if observation.goal_only:
-        return np.asarray([1.0 if field.is_source else 0.0], dtype=np.float32)
+        # Own sensors only: "the goal is within reach" and "a wall is within reach". In a world
+        # without obstacles the second bit is constantly zero, so this stays the bandit floor.
+        return np.asarray(
+            [1.0 if field.is_source else 0.0, 1.0 if field.is_obstructed else 0.0],
+            dtype=np.float32,
+        )
 
     radius = simulation.communication_radius
     count = len(view.neighbour_ids)
@@ -102,6 +108,9 @@ def build_observation(
         _local_variation(field, phyelds),
         _neighbour_rank(field),
         min(field.info_age / phyelds.max_age, 1.0) if field.is_connected else 1.0,
+        # One bit, and the only thing an agent learns about obstacles: it tells "I am against a
+        # wall" apart from "the field never reached me", which otherwise look identical.
+        1.0 if field.is_obstructed else 0.0,
     ]
 
     if observation.include_field_distance:

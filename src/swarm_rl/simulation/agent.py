@@ -42,6 +42,10 @@ class SwarmAgent(ContinuousSpaceAgent):
         """Local sensor: only agents physically near the goal can detect it."""
         return self.model.environment.senses_goal(self.position)
 
+    def senses_obstacle(self) -> bool:
+        """Local sensor: is there an obstacle within proximity range?"""
+        return self.model.environment.senses_obstacle(self.position)
+
     def apply(self, action: ActionSample) -> None:
         """Move according to the chosen action."""
         self.position, self.velocity = self.model.environment.integrate(self.position, action.env)

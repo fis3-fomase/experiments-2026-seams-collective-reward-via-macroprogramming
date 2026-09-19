@@ -33,9 +33,17 @@ uv run solara run src/swarm_rl/viz/app.py                             # live das
 ### The live dashboard
 
 `uv run solara run src/swarm_rl/viz/app.py` starts a server and prints a URL (default
-<http://localhost:8765>); open it in a browser. The left sidebar has **Reset / Play / Step** plus
-sliders for swarm size, communication radius, goal-sensing radius, learner and seed — changing a
-slider takes effect when you press **Reset**, which rebuilds the model.
+<http://localhost:8765>); open it in a browser. The left sidebar has **Reset / Play / Step**, a
+**Scenario** dropdown listing every file in `configs/`, plus sliders for swarm size, communication
+radius, goal-sensing radius, obstacle-sensing radius, Q-learning epsilon (start and floor), learner
+and seed — changing a control takes effect when you press **Reset**, which rebuilds the model.
+
+The scenario file is the source of truth: every slider sits at **-1**, which means "whatever the
+file says", so picking `obstacles` and pressing Reset gives you its 150 agents, its goal and its
+radii. Move a slider off -1 and it becomes an override, so `obstacles` with the
+communication-radius slider at 20 is the obstacle world at your radius; drag it back to -1 to hand
+the value back to the file. The observation is **not** selectable here for now: the dashboard
+always runs the agents' own two sensor bits, goal and obstacle (`goal_only: true`), whatever the scenario file says.
 
 The main panel shows the swarm coloured by each agent's *Phyelds estimate* — the value it actually
 learns from — so you can watch the wavefront leave the sources and spread hop by hop:
@@ -46,10 +54,12 @@ learns from — so you can watch the wavefront leave the sources and spread hop 
 * **red star** — the goal
 
 The panel title tracks `coverage`, `sources` and `at wall`, which is usually enough to see the
-failure modes described below as they happen. 
-Defaults are 40 agents with the `tabular` learner,
-because 100 simultaneously-training TD3 learners are not interactive in a browser; switch the
-**Learner** dropdown to `td3` only with a small swarm.
+failure modes described below as they happen.
+
+The **Learner** and **Reward** dropdowns are the
+exception: they always override the file, and default to `tabular`, because 100
+simultaneously-training TD3 learners are not interactive in a browser — switch to `td3` only with
+a small swarm.
 
 Python is pinned to 3.13: `phyelds` requires `>=3.12,<3.14`. The `viz` extra also pins
 `ipyvue<3` / `ipyvuetify<3`: ipyvue 3.0 moved to Vue 3, where `Vue.use` no longer exists, but
@@ -86,13 +96,13 @@ behaviourally.
 
 ## The observation
 
-Seventeen features, all produced locally or by the collective computation (`swarm_rl/observations.py`):
+Eighteen features, all produced locally or by the collective computation (`swarm_rl/observations.py`):
 
 | group | features |
 |---|---|
 | proprioception | own velocity (2) |
 | **from the field** | delta, reached-yet flag, local variation vs. neighbours, neighbour rank, information age |
-| local sensing | goal-sensor flag, neighbour count, mean bearing (2), mean velocity (2), nearest distance |
+| local sensing | goal-sensor flag, obstacle-proximity bit, neighbour count, mean bearing (2), mean velocity (2), nearest distance |
 | **from the field**, optional | the absolute estimate (`include_field_distance`) |
 | **from the field**, optional | descent hint (2): direction of the neighbour reporting the lowest estimate |
 
@@ -112,9 +122,10 @@ variation, neighbour rank (the ordinal fraction of worse neighbour estimates), a
 without bound after all sources leave range, exposing the rising-value failure.
 `phyelds.max_age` sets the staleness horizon.
 
-`configs/bandit_goal_only.yaml` is the floor: `goal_only: true` leaves only the goal-sensor bit,
-which is zero for almost every agent. The task then collapses to a bandit, setting the score the
-field must beat.
+`configs/bandit_goal_only.yaml` is the floor: `goal_only: true` leaves only the agent's own sensor
+bits — goal and obstacle — both zero for almost every agent (and the obstacle one is identically
+zero in a world without walls). The task then collapses to a bandit, setting the score the field
+must beat.
 
 ## The reward
 
@@ -146,11 +157,49 @@ per-step goal position is recorded as `goal_x` / `goal_y` in `metrics.csv` and p
 `snapshots.npz`, so the animation's star moves with it. In the dashboard the same scenario is two
 sliders: **Goal starts drifting at step** and **Goal drift speed**.
 
+## The obstacles
+
+`configs/obstacles.yaml` puts three walls in the arena, each anchored to an opposite side, so the
+only way from the bottom to the goal in the top right is an S-shaped corridor. An obstacle blocks
+two things:
+
+* **radio.** `Environment.occluded_links` drops every communication link whose straight line crosses
+  a rectangle, so the field cannot tunnel through a wall. What `distance_to` then computes is a
+  *geodesic* distance: for an agent on the far side it is the length of the detour through the gap,
+  not the straight line to the goal.
+* **bodies.** A step that would end inside an obstacle simply does not happen, and nobody spawns
+  inside one either (`_spawn_positions` resamples): an agent that started in a wall could never
+  leave it.
+
+On top of that, an agent that feels a wall within `obstacle_sensing_radius` **branches out of the
+collective computation**:
+
+```python
+if is_obstructed:
+    estimate = float("inf")          # we neither hold nor relay a distance
+else:
+    ...distance_to(is_source, distances)
+```
+
+Phyelds rewrites an `if` inside an `@aggregate` function into `align_left` / `align_right`, so the
+two arms are genuinely non-communicating: the obstructed node never publishes a gradient value its
+neighbours could read, and the field is forced around the band of agents hugging the wall. The same
+branch is what teaches the policy: an obstructed agent is not connected, so it receives
+`disconnected_value` (-1.0), the worst reward in the system, and learns to back off.
+
+All an agent is told about any of this is **one bit** (`senses_obstacle`), which exists only to tell
+"I am against a wall" apart from "the field never reached me" — the two are otherwise identical from
+inside. The direction to go comes from the field itself: once links cannot cross the wall, the
+descent hint points along the detour. `agents_obstructed` in `metrics.csv` counts how many agents
+are in the branched-out state, and in the dashboard they are drawn as dark crosses; the pale band
+around each grey wall is `obstacle_sensing_radius`, the range at which that happens.
+
 ## Layout
 
 ```
 configs/            default.yaml, random_baseline.yaml, ablation_no_hint.yaml,
-                    ablation_no_distance.yaml, bandit_goal_only.yaml, moving_goal.yaml
+                    ablation_no_distance.yaml, bandit_goal_only.yaml, moving_goal.yaml,
+                    obstacles.yaml
 src/swarm_rl/
   config.py         typed config (pydantic) loaded from YAML
   fields/           gradient.py  -- the aggregate program

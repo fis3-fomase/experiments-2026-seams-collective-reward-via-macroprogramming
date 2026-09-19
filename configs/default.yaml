@@ -1,4 +1,5 @@
-# Default experiment: 100 agents, independent online TD3, Phyelds gradient toward one goal.
+# Baseline "bandit": the agent perceives only its own goal sensor -- no field, no neighbours.
+# One bit of observation, so there is nothing to follow; this is the floor to beat.
 seed: 42
 
 simulation:
@@ -18,6 +19,7 @@ phyelds:
   delta_scale: 1.0
 
 observation:
+  goal_only: true
   include_descent_hint: false
   max_neighbors_norm: 10.0
 

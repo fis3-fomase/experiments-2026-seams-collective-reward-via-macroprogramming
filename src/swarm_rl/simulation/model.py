@@ -25,7 +25,7 @@ from swarm_rl.simulation.environment import Environment
 
 
 class SwarmModel(Model):
-    """~100 mobile agents, one Phyelds field, one independent online learner each."""
+    """mobile agents, one Phyelds field, one independent online learner each."""
 
     def __init__(self, config: Config, *, collect_snapshots: bool | None = None):
         # Mesa seeds both `self.random` and `self.rng` from an integer `rng` argument.
@@ -89,7 +89,18 @@ class SwarmModel(Model):
         else:
             low = np.array(region[:2], dtype=np.float64)
             high = np.array(region[2:], dtype=np.float64)
-        return rng.uniform(low, high, size=(self.config.simulation.agents, 2))
+        positions = rng.uniform(low, high, size=(self.config.simulation.agents, 2))
+
+        margin = max(
+            self.environment.obstacle_sensing_radius,
+            self.environment.max_speed * self.environment.dt,
+        )
+        for _ in range(100):
+            blocked = np.array([self.environment.clearance(p) <= margin for p in positions])
+            if not blocked.any():
+                return positions
+            positions[blocked] = rng.uniform(low, high, size=(int(blocked.sum()), 2))
+        raise ValueError("spawn_region is (almost) entirely covered by obstacles")
 
     @staticmethod
     def _metric_names() -> tuple[str, ...]:
@@ -104,6 +115,7 @@ class SwarmModel(Model):
             "field_estimate_error",
             "field_coverage",
             "n_sources",
+            "agents_obstructed",
             "goal_x",
             "goal_y",
             "connected_components",
@@ -125,6 +137,8 @@ class SwarmModel(Model):
         deltas = positions[:, None, :] - positions[None, :, :]
         distances = np.linalg.norm(deltas, axis=-1)
         adjacency = distances <= self.environment.communication_radius
+        # A wall stops the radio as well as the bodies, which is what bends the field around it.
+        adjacency &= ~self.environment.occluded_links(positions)
         np.fill_diagonal(adjacency, False)
         self._positions, self._adjacency = positions, adjacency
         return adjacency
@@ -134,11 +148,12 @@ class SwarmModel(Model):
         return [self.ids[j] for j in np.flatnonzero(row)]
 
     def _sensors_of(self, agent_id: int) -> dict[str, Any]:
-        """What a Phyelds node can sense. ``goal_detected`` is a local sensor, not the goal."""
+        """What a Phyelds node can sense. Both flags are local sensors, not world state."""
         agent = self.swarm[self._index_of[agent_id]]
         return {
             "position": (float(agent.position[0]), float(agent.position[1])),
             "goal_detected": agent.senses_goal(),
+            "obstacle_detected": agent.senses_obstacle(),
         }
 
     def _local_view(self, agent: SwarmAgent) -> LocalView:
