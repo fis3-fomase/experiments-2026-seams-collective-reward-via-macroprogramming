@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field  # `field` is a parameter name all over this file
 
 import numpy as np
 
@@ -30,15 +31,18 @@ BASE_FEATURES: tuple[str, ...] = (
 GOAL_ONLY_FEATURES: tuple[str, ...] = ("senses_goal", "senses_obstacle")
 DISTANCE_FEATURES: tuple[str, ...] = ("field_distance",)
 HINT_FEATURES: tuple[str, ...] = ("descent_dx", "descent_dy")
+POSITION_FEATURES: tuple[str, ...] = ("pos_x", "pos_y")
 
 
 def feature_names(observation: ObservationConfig) -> tuple[str, ...]:
+    position = POSITION_FEATURES if observation.include_position else ()
     if observation.goal_only:
-        return GOAL_ONLY_FEATURES
+        return GOAL_ONLY_FEATURES + position
     return (
         BASE_FEATURES
         + (DISTANCE_FEATURES if observation.include_field_distance else ())
         + (HINT_FEATURES if observation.include_descent_hint else ())
+        + position
     )
 
 
@@ -54,6 +58,8 @@ class LocalView:
     """(k, 2) positions of neighbours *relative to us* -- a bearing, not a global coordinate."""
     neighbour_velocities: np.ndarray
     """(k, 2) neighbour velocities, scaled like our own."""
+    position: np.ndarray = dataclass_field(default_factory=lambda: np.zeros(2))
+    """Own position, in world units. Self-localisation; only read when ``include_position`` is on."""
 
 
 def build_observation(
@@ -68,10 +74,10 @@ def build_observation(
     if observation.goal_only:
         # Own sensors only: "the goal is within reach" and "a wall is within reach". In a world
         # without obstacles the second bit is constantly zero, so this stays the bandit floor.
-        return np.asarray(
-            [1.0 if field.is_source else 0.0, 1.0 if field.is_obstructed else 0.0],
-            dtype=np.float32,
-        )
+        bits = [1.0 if field.is_source else 0.0, 1.0 if field.is_obstructed else 0.0]
+        if observation.include_position:
+            bits.extend(_position(view, simulation))
+        return np.asarray(bits, dtype=np.float32)
 
     radius = simulation.communication_radius
     count = len(view.neighbour_ids)
@@ -108,8 +114,6 @@ def build_observation(
         _local_variation(field, phyelds),
         _neighbour_rank(field),
         min(field.info_age / phyelds.max_age, 1.0) if field.is_connected else 1.0,
-        # One bit, and the only thing an agent learns about obstacles: it tells "I am against a
-        # wall" apart from "the field never reached me", which otherwise look identical.
         1.0 if field.is_obstructed else 0.0,
     ]
 
@@ -117,8 +121,17 @@ def build_observation(
         features.append(normalised_distance)
     if observation.include_descent_hint:
         features.extend(_descent_hint(view, field))
+    if observation.include_position:
+        features.extend(_position(view, simulation))
 
     return np.asarray(features, dtype=np.float32)
+
+
+def _position(view: LocalView, simulation: SimulationConfig) -> tuple[float, float]:
+    """Own position scaled to [-1, 1]."""
+    size = np.asarray(simulation.environment_size, dtype=np.float64)
+    scaled = np.clip(2.0 * np.asarray(view.position, dtype=np.float64) / size - 1.0, -1.0, 1.0)
+    return float(scaled[0]), float(scaled[1])
 
 
 def _local_variation(field: FieldOutput, phyelds: PhyeldsConfig) -> float:
@@ -132,11 +145,6 @@ def _local_variation(field: FieldOutput, phyelds: PhyeldsConfig) -> float:
 
 def _neighbour_rank(field: FieldOutput) -> float:
     """Fraction of the neighbours we are closer to the goal than -- ordinal, no absolute scale.
-
-    1.0 means nobody around us reports a better estimate (we are the local minimum), 0.0 that
-    everybody does. Purely a comparison of received values against our own, so it survives
-    ``include_field_distance: false``: it says *where in the neighbourhood* we sit without ever
-    revealing how far the goal actually is. A neutral 0.5 stands for "no basis for comparison".
     """
     finite = [value for value in field.neighbour_distances.values() if np.isfinite(value)]
     if not finite or not field.is_connected:
@@ -145,12 +153,7 @@ def _neighbour_rank(field: FieldOutput) -> float:
 
 
 def _descent_hint(view: LocalView, field: FieldOutput) -> tuple[float, float]:
-    """Unit vector toward the neighbour reporting the lowest field value.
-
-    Built purely from values neighbours transmitted and their relative bearings, both of which are
-    locally available. It is the single most actionable feature, which is exactly why turning it
-    off (``include_descent_hint: false``) is the interesting ablation.
-    """
+    """Unit vector toward the neighbour reporting the lowest field value.    """
     best_id, best_value = None, np.inf
     for neighbour_id, value in field.neighbour_distances.items():
         if np.isfinite(value) and value < best_value:

@@ -1,8 +1,4 @@
-"""A non-learning control baseline.
-
-Running the identical world, identical field and identical metrics with this policy is what makes
-any improvement attributable to learning rather than to the geometry of the field.
-"""
+"""A non-learning control baseline."""
 
 from __future__ import annotations
 

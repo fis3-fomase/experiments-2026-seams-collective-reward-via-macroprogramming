@@ -28,6 +28,10 @@ uv run python scripts/run.py --config configs/random_baseline.yaml    # the cont
 uv run python scripts/evaluate.py runs/<td3-run> runs/<random-run> --compare runs/compare.png
 uv run python scripts/animate.py runs/<td3-run>                       # GIF of the swarm
 uv run solara run src/swarm_rl/viz/app.py                             # live dashboard
+
+uv run python scripts/campaign.py --dry-run                           # the whole grid + its cost
+uv run python scripts/campaign.py --jobs 8                            # run it (resumable)
+uv run python scripts/report.py runs/campaign                         # figures + report.md
 ```
 
 ### The live dashboard
@@ -122,10 +126,18 @@ variation, neighbour rank (the ordinal fraction of worse neighbour estimates), a
 without bound after all sources leave range, exposing the rising-value failure.
 `phyelds.max_age` sets the staleness horizon.
 
-`configs/bandit_goal_only.yaml` is the floor: `goal_only: true` leaves only the agent's own sensor
-bits — goal and obstacle — both zero for almost every agent (and the obstacle one is identically
-zero in a world without walls). The task then collapses to a bandit, setting the score the field
-must beat.
+`goal_only: true` (`configs/default.yaml`, and the whole campaign) leaves only the agent's own
+sensor bits — goal and obstacle — both zero for almost every agent, and the obstacle one is
+identically zero in a world without walls. There is then no state to follow, and the collective
+computation reaches the learner through *one channel only*: the reward. That is the sharpest form
+of the question this repo asks, which is why the campaign runs there rather than with the richer
+observation above.
+
+`observation.include_position: true` adds the agent's own position, scaled to [-1, 1]. It is
+self-localisation — where *we* are, never where anything else is, and moving the goal still cannot
+change a single feature — but it is the one condition that hands a policy absolute coordinates, so
+it can memorise a fixed goal. That is exactly what stops working when the goal starts moving, which
+is the point of running it.
 
 ## The reward
 
@@ -139,6 +151,13 @@ set_previous(estimate)
 
 so the reward is itself an output of the collective computation rather than something Python
 reconstructs afterwards. `reward.kind: neg_distance` switches to `r = -d(t)`.
+
+`reward.kind: local_goal` is the ablation that removes the collective term altogether: `0` while
+the agent's own goal sensor fires, `-1` everywhere else. The field is still computed around that
+agent, still logged, still perfectly informative — the reward simply stops using it. In the
+campaign this is the single largest effect measured: with the collective reward a 150-agent swarm
+at radius 15 ends with 95 % of its agents near the goal, and with the local reward it ends at 4 %,
+which is where the random policy sits.
 
 **Disconnection must be the worst outcome, not a neutral one.** An early version gave unreached
 agents `0.0`. Because the field's estimates *rise* while no source is in range, a typical
@@ -194,24 +213,82 @@ descent hint points along the detour. `agents_obstructed` in `metrics.csv` count
 are in the branched-out state, and in the dashboard they are drawn as dark crosses; the pale band
 around each grey wall is `obstacle_sensing_radius`, the range at which that happens.
 
+## The campaign
+
+`configs/campaign.yaml` is the experiment design in one file: groups of runs, each a fixed set of
+overrides (`set`), a cartesian grid (`grid`), or a list of named one-off conditions (`cases`),
+times a list of seeds. Keys are dotted paths into the config, so a group changes exactly what it
+says it changes and nothing else. `scripts/campaign.py` expands that into run directories and
+executes them in a process pool.
+
+```yaml
+radius_sweep:
+  grid:
+    simulation.communication_radius: [5, 8, 10, 15, 20, 30]
+    simulation.agents: [150, 300]
+ablations:
+  cases:
+    reference: {}
+    reward_local: {reward.kind: local_goal}
+```
+
+Three things worth knowing about the runner:
+
+* **It resumes.** A directory that already holds a complete `metrics.csv` for its own step count is
+  skipped, so an interrupted campaign is restarted by re-running the same command. A short smoke
+  run (`--steps 300`) is not mistaken for a full one.
+* **Groups are ordered**, and each one is its own pool. That is what lets a CTDE *deploy* group
+  read the weights a *training* group wrote, through `{root}` / `{seed}` templates in a path.
+* **Processes, never threads.** `phyelds.engine` is a process-global that the runtime swaps per
+  node, so two models stepping in one process would corrupt each other's rounds.
+
+Every run writes `metrics.csv` (one row per step), `config.json`, `snapshots.npz` (positions and
+field values for the animation), `q_tables.npz` (the Q-tables at checkpoints, for the clustering
+analysis) and, for `gnn_dqn`, `policy.pt`. The campaign also writes one `manifest.csv` -- the index
+the report reads.
+
+## The report
+
+`scripts/report.py` reads the manifest and writes `reports/<campaign>/`: the figures, a
+`summary.csv` with one row per run (final-window means, not a single final step), and a `report.md`
+that embeds them section by section. Groups that have not run yet are skipped with a note, so it
+also works on a campaign that is still going.
+
+The headline metric is the *fraction* of agents near the goal, so 150, 300 and 600 agents are
+comparable, and every performance panel carries the random-policy control as a grey reference band.
+Colour is assigned by what it encodes rather than by taste: communication radius is an ordered
+quantity, so it gets one hue light-to-dark (and only four steps, because more blues than that stop
+being separable -- the remaining radii are drawn as grey context); swarm size is an identity, so it
+gets three distinct hues; an ablation delta has a sign, so it gets a diverging pair around a
+neutral grey. The palettes were checked with a colour-vision validator rather than by eye.
+
+`viz/qclusters.py` answers the question independent learning raises on its own: every agent owns
+its Q-table and never shares a parameter, so did they converge on one policy or several? It
+clusters the tables at each checkpoint (scipy's hierarchical clustering, a silhouette score, a
+plain SVD for the projection), and draws each agent's greedy heading *at its position in the
+arena*, which is where a policy that depends on where you stand becomes visible.
+
 ## Layout
 
 ```
 configs/            default.yaml, random_baseline.yaml, ablation_no_hint.yaml,
-                    ablation_no_distance.yaml, bandit_goal_only.yaml, moving_goal.yaml,
-                    obstacles.yaml
+                    ablation_no_distance.yaml, moving_goal.yaml, obstacles.yaml,
+                    campaign_base.yaml + campaign.yaml   -- the whole grid, declaratively
 src/swarm_rl/
   config.py         typed config (pydantic) loaded from YAML
+  campaign.py       campaign file -> run specifications (pure, testable)
+  experiment.py     run one experiment and write its directory (the only writer)
   fields/           gradient.py  -- the aggregate program
                     runtime.py   -- the Mesa <-> Phyelds round driver
   simulation/       environment.py, agent.py, model.py  (Mesa)
   observations.py   field + local sensing -> fixed-size vector   <- the leakage boundary
   rewards.py        field -> scalar                              <- the leakage boundary
-  rl/               base.py (AgentLearner, RoundRobinPool), td3.py, dqn.py,
-                    q_learning.py (tabular), random_policy.py
+  rl/               base.py (AgentLearner, RoundRobinPool, make_pool), td3.py, dqn.py,
+                    q_learning.py (tabular), gnn_dqn.py (shared graph network), random_policy.py
   metrics.py        ground-truth evaluation only
-  viz/              plots.py, animate.py, app.py (Solara)
-scripts/            run.py, evaluate.py, animate.py
+  viz/              plots.py, animate.py, app.py (Solara),
+                    style.py, figures.py, report.py, qclusters.py  -- the campaign report
+scripts/            run.py, campaign.py, report.py, evaluate.py, animate.py
 tests/
 ```
 
@@ -225,7 +302,35 @@ tests/
 | `dqn` | 5 discrete moves | TorchRL `DQNLoss`, double DQN, epsilon-greedy |
 | `tabular` | 5 discrete moves | plain numpy Q-table over discretised field features |
 | `random` | continuous | control baseline: identical world, no learning |
+| `gnn_dqn` | 5 discrete moves | **one** graph network shared by the whole swarm (see below) |
 
-Adding a fifth means implementing `act` / `observe_transition` / `update` and one line in
-`make_learner`.
+The first four are independent learners: one object per agent, constructed by `make_learner`.
+Adding a fifth of that kind means implementing `act` / `observe_transition` / `update` and one line
+in the factory.
+
+`gnn_dqn` is the other regime, and it is why `LearnerPool` in `rl/base.py` is a protocol rather
+than a class: it implements the *pool*, not the learner. One network serves every agent
+(parameter sharing), it is fed the whole communication graph, and one replay entry holds one
+simulation step rather than one agent's transition. Two rounds of message passing give it two hops
+of learned communication over the same graph the Phyelds field uses, and each message carries the
+neighbour's bearing -- without a geometric edge feature a network reading two sensor bits could not
+produce a direction at all, and the comparison would be rigged. It is deliberately given more than
+our own agents get: the same graph, plus bearings, plus a centralised view while training. The
+question it exists to answer is whether learning *what* to communicate matches a protocol that was
+designed.
+
+## Training regimes
+
+`rl.parameter_sharing`, `rl.frozen`, `rl.init_q` and `rl.init_policy` are what turn the same four
+algorithms into the usual MARL regimes:
+
+| regime | how |
+|---|---|
+| DTDE (the default here) | one learner per agent, learning online, forever |
+| CTDE, training | `parameter_sharing: true` (tabular) or `gnn_dqn`: one set of parameters, the whole swarm's experience |
+| CTDE, execution | `frozen: true` plus `init_q` / `init_policy` pointing at what the training run wrote |
+
+A frozen run acts and never learns, which is the only way to ask the question the campaign is built
+around: when the goal moves, does the policy adapt, or was it only ever a memory of where the goal
+used to be?
 

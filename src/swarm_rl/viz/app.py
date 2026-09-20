@@ -22,7 +22,23 @@ from swarm_rl.simulation import SwarmModel
 
 SQRT2 = float(np.sqrt(2.0))
 CONFIGS = Path(__file__).resolve().parents[3] / "configs"
-SCENARIOS = sorted(path.stem for path in CONFIGS.glob("*.yaml"))
+def _scenarios() -> list[str]:
+    """Every config file the dashboard can actually load.
+
+    ``configs/`` also holds ``campaign.yaml``, which is an experiment *design* rather than a
+    scenario, so the dropdown asks each file whether it validates instead of assuming it does.
+    """
+    usable = []
+    for path in sorted(CONFIGS.glob("*.yaml")):
+        try:
+            Config.from_yaml(path)
+        except Exception:  # noqa: BLE001, S112 - whatever will not load is simply not a scenario
+            continue
+        usable.append(path.stem)
+    return usable
+
+
+SCENARIOS = _scenarios()
 
 
 def _tuned(**controls: float) -> dict[str, float]:

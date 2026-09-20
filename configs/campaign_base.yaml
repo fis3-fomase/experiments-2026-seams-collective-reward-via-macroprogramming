@@ -1,0 +1,53 @@
+# The campaign reference condition. Every group in configs/campaign.yaml starts from this file and
+# changes one thing at a time.
+#
+# The observation is the agent's own two sensor bits and nothing else: the collective computation
+# reaches the learner *only through the reward*. That is the question this campaign asks.
+seed: 42
+
+simulation:
+  agents: 300
+  environment_size: [100.0, 100.0]
+  max_steps: 2000
+  communication_radius: 15.0
+  max_speed: 1.0
+  dt: 1.0
+  goal: [80.0, 80.0]
+  goal_sensing_radius: 12.0
+  goal_region_radius: 5.0
+  spawn_region: null
+  obstacle_sensing_radius: 4.0
+
+phyelds:
+  max_distance: 200.0
+  delta_scale: 1.0
+  max_age: 20.0
+
+observation:
+  goal_only: true            # senses_goal, senses_obstacle. No field feature, no descent hint.
+  include_position: false
+  max_neighbors_norm: 10.0
+
+reward:
+  kind: delta                # the collectively computed reward: r(t) = d(t-1) - d(t)
+  disconnected_value: -1.0
+  clip: 1.0
+
+rl:
+  algorithm: tabular
+  gamma: 0.95
+  tabular_bins: 6            # bins >= 3 keep the two sensor bits apart; bins: 2 collapses them
+  tabular_lr: 0.1
+  eps_init: 1.0
+  eps_end: 0.05
+  annealing_num_steps: 800   # converged well before step 1000, where the moving goal starts drifting
+  update_every: 4
+  warmup_steps: 0
+  parameter_sharing: false
+  frozen: false
+
+logging:
+  log_every: 20
+  out_dir: runs
+  snapshot_every: 50         # 40 frames per run: enough for the arena figures
+  q_snapshot_every: 100      # 20 Q-table checkpoints per run, for the clustering analysis

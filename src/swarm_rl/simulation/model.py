@@ -18,7 +18,7 @@ from swarm_rl.fields.gradient import goal_gradient
 from swarm_rl.metrics import collective_metrics, learning_metrics
 from swarm_rl.observations import LocalView, build_observation, feature_names
 from swarm_rl.rewards import make_reward_fn
-from swarm_rl.rl.base import RoundRobinPool, make_learner
+from swarm_rl.rl.base import make_learner, make_pool
 from swarm_rl.simulation.agent import SwarmAgent
 from swarm_rl.simulation.collector import StepSafeDataCollector
 from swarm_rl.simulation.environment import Environment
@@ -56,16 +56,16 @@ class SwarmModel(Model):
         for agent, agent_id in zip(self.swarm, self.ids, strict=True):
             agent.learner.agent_id = agent_id
 
-        self.pool = RoundRobinPool(
-            {agent.unique_id: agent.learner for agent in self.swarm},
-            update_every=config.rl.update_every,
-        )
+        self._share_parameters()
+        self._load_initial_policy()
+        self.pool = make_pool(self, config.rl)
 
         self._goal_velocity = np.asarray(config.simulation.goal_drift_velocity, dtype=np.float64)
         self._positions = np.zeros((len(self.swarm), 2))
         self._adjacency = np.zeros((len(self.swarm), len(self.swarm)), dtype=bool)
         self.last_metrics: dict[str, float] = {}
         self.snapshots: list[dict[str, Any]] = []
+        self.q_snapshots: list[dict[str, Any]] = []
         self.collect_snapshots = (
             collect_snapshots
             if collect_snapshots is not None
@@ -80,6 +80,35 @@ class SwarmModel(Model):
         )
 
     # -- setup ---------------------------------------------------------------------------------
+
+    def _share_parameters(self) -> None:
+        """Parameter sharing: every tabular learner writes into the *same* table.
+
+        Centralised training, decentralised execution -- the experience of the whole swarm lands in
+        one table while each agent still acts on its own observation and its own epsilon draw.
+        Assigning the arrays (rather than copying them) is what makes the sharing real: the
+        in-place update in ``observe_transition`` is then visible to everybody.
+        """
+        if not self.config.rl.parameter_sharing:
+            return
+        learners = [agent.learner for agent in self.swarm]
+        if not hasattr(learners[0], "q_table"):
+            return  # gnn_dqn shares by construction; nothing to wire up here
+        table, visits = learners[0].q_table, learners[0].visits
+        for learner in learners[1:]:
+            learner.q_table, learner.visits = table, visits
+
+    def _load_initial_policy(self) -> None:
+        """Deploy phase of CTDE: start from a table trained in an earlier run."""
+        path = self.config.rl.init_q
+        if not path:
+            return
+        with np.load(path) as data:
+            tables, visits = data["tables"][-1], data["visits"][-1]
+        for index, agent in enumerate(self.swarm):
+            # One trained table broadcast to everybody (parameter sharing), or one table each.
+            source = 0 if len(tables) == 1 else index % len(tables)
+            agent.learner.load_state_dict({"q_table": tables[source], "visits": visits[source]})
 
     def _spawn_positions(self, rng: np.random.Generator) -> np.ndarray:
         region = self.config.simulation.spawn_region
@@ -171,6 +200,7 @@ class SwarmModel(Model):
             ids = np.zeros(0, dtype=np.int64)
         return LocalView(
             velocity=agent.normalised_velocity,
+            position=agent.position,
             neighbour_ids=ids,
             neighbour_offsets=offsets,
             neighbour_velocities=velocities,
@@ -253,6 +283,20 @@ class SwarmModel(Model):
         metrics["step"] = float(self.steps)
         self.last_metrics = metrics
         self.datacollector.collect(self)
+
+        q_every = self.config.logging.q_snapshot_every
+        if q_every and self.steps % q_every == 0 and hasattr(self.swarm[0].learner, "q_table"):
+            # Shared tables are the same object for every agent, so store one row in that case.
+            learners = [self.swarm[0].learner] if self.config.rl.parameter_sharing else [
+                agent.learner for agent in self.swarm
+            ]
+            self.q_snapshots.append(
+                {
+                    "step": self.steps,
+                    "tables": np.stack([l.q_table for l in learners]).astype(np.float32),
+                    "visits": np.stack([l.visits for l in learners]),
+                }
+            )
 
         snapshot_every = self.config.logging.snapshot_every
         if self.collect_snapshots and snapshot_every and self.steps % snapshot_every == 0:

@@ -50,10 +50,6 @@ class Environment:
 
     def drift_goal(self, velocity: np.ndarray) -> np.ndarray:
         """Move the goal by one step, bouncing off the walls. Returns the (possibly flipped) velocity.
-
-        The goal array is mutated in place: everything that reads ``environment.goal`` -- the
-        ``goal_detected`` sensor, the metrics, the plots -- follows it without any extra wiring.
-        The agents are told nothing; the field has to rediscover where the goal went.
         """
         target = self.goal + velocity * self.dt
         outside = (target < 0.0) | (target > np.array([self.width, self.height]))
@@ -72,17 +68,12 @@ class Environment:
         return float(np.hypot(np.maximum(dx, 0.0), np.maximum(dy, 0.0)).min())
 
     def senses_obstacle(self, position: np.ndarray) -> bool:
-        """Local sensing: is an obstacle within reach of our proximity sensor?
-
-        The twin of ``senses_goal``: one bit, produced by the agent's own hardware. It is what the
-        aggregate program branches on, so a node that feels an obstacle stops relaying the field.
+        """Local sensing: is an obstacle within reach of our proximity sensor?.
         """
         return bool(self.clearance(position) <= self.obstacle_sensing_radius)
 
     def occluded_links(self, positions: np.ndarray) -> np.ndarray:
         """(n, n) mask of links whose straight line crosses an obstacle. Radio does not pass walls.
-
-        This is what makes the collective estimate a geodesic distance rather than a Euclidean one.
         """
         n = len(positions)
         if self.obstacles.size == 0 or n == 0:
@@ -101,10 +92,6 @@ class Environment:
 
     def senses_goal(self, position: np.ndarray) -> bool:
         """Local sensing: is this agent close enough to detect the goal itself?
-
-        This boolean is the *only* goal-related quantity that crosses into the agent layer, and
-        it is true for just the handful of agents near the goal. Everyone else has to rely on
-        the field.
         """
         return bool(np.linalg.norm(position - self.goal) <= self.goal_sensing_radius)
 

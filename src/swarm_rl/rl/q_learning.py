@@ -43,6 +43,8 @@ class TabularQLearner(AgentLearner):
 
         self.bins = max(2, int(config.tabular_bins))
         self.q_table = np.zeros((self.bins**self.feature_indices.size, N_ACTIONS), dtype=np.float64)
+        self.visits = np.zeros(self.q_table.shape[0], dtype=np.int32)
+        """How often each row was actually experienced -- the clustering only trusts visited rows."""
         self._eps = float(config.eps_init)
         self._updates = 0
 
@@ -78,6 +80,8 @@ class TabularQLearner(AgentLearner):
         terminated: bool,
     ) -> None:
         """Q-learning updates from the transition itself -- there is nothing to store."""
+        if self.config.frozen:  # deploy mode: act on what was learned, learn nothing new
+            return
         state = self._state_index(observation)
         next_state = self._state_index(next_observation)
         action_index = int(action.raw)
@@ -85,6 +89,7 @@ class TabularQLearner(AgentLearner):
         target = reward + bootstrap
         error = target - self.q_table[state, action_index]
         self.q_table[state, action_index] += self.config.tabular_lr * error
+        self.visits[state] += 1
         self._updates += 1
         self._last_error = abs(float(error))
 
@@ -105,9 +110,17 @@ class TabularQLearner(AgentLearner):
         self._eps = max(self.config.eps_end, self._eps - decrement)
 
     def state_dict(self) -> dict[str, Any]:
-        return {"q_table": self.q_table.copy(), "eps": self._eps, "updates": self._updates}
+        return {
+            "q_table": self.q_table.copy(),
+            "visits": self.visits.copy(),
+            "eps": self._eps,
+            "updates": self._updates,
+        }
 
     def load_state_dict(self, state) -> None:
-        self.q_table = np.asarray(state["q_table"], dtype=np.float64).copy()
+        """Restore a table. Writes *into* the existing array so parameter sharing survives."""
+        self.q_table[:] = np.asarray(state["q_table"], dtype=np.float64)
+        if "visits" in state:
+            self.visits[:] = np.asarray(state["visits"], dtype=np.int32)
         self._eps = float(state.get("eps", self.config.eps_init))
         self._updates = int(state.get("updates", 0))

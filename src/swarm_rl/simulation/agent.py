@@ -15,11 +15,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 class SwarmAgent(ContinuousSpaceAgent):
-    """One swarm member.
-
-    It holds three things that must not be confused: its body (position/velocity, owned by Mesa),
-    its participation in the collective computation (``field``), and its private learner.
-    """
+    """One swarm member - with a body in continuous space and its own independent learner."""
 
     def __init__(self, model: SwarmModel, space, position: np.ndarray, learner: AgentLearner):
         super().__init__(space, model)

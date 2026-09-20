@@ -116,3 +116,46 @@ def test_round_robin_pool_gives_every_learner_the_same_number_of_updates():
         for agent_id in pool.scheduled_at(step):
             counts[agent_id] += 1
     assert set(counts.values()) == {10}
+
+
+def _tabular_model(**rl_overrides):
+    from swarm_rl.config import Config
+    from swarm_rl.simulation import SwarmModel
+
+    config = Config.from_yaml("configs/campaign_base.yaml").with_overrides(
+        simulation={"agents": 8, "max_steps": 20},
+        rl={"algorithm": "tabular"} | rl_overrides,
+        logging={"snapshot_every": 0, "q_snapshot_every": 0},
+    )
+    return SwarmModel(config)
+
+
+def test_parameter_sharing_makes_one_table_for_the_whole_swarm():
+    """CTDE by parameter sharing: everybody's experience lands in the same table."""
+    model = _tabular_model(parameter_sharing=True)
+    tables = [agent.learner.q_table for agent in model.swarm]
+    assert all(table is tables[0] for table in tables), "sharing must be by reference, not by copy"
+
+    learner = model.swarm[0].learner
+    observation = np.zeros(model.obs_dim, dtype=np.float32)
+    learner.observe_transition(observation, learner.act(observation), 1.0, observation, False)
+    assert model.swarm[-1].learner.q_table.any(), "an update by one agent is seen by all of them"
+
+    independent = _tabular_model()
+    assert independent.swarm[0].learner.q_table is not independent.swarm[1].learner.q_table
+
+
+def test_frozen_learners_act_but_never_learn():
+    """The deploy half of CTDE: the table that comes out is the table that went in."""
+    model = _tabular_model(frozen=True)
+    learner = model.swarm[0].learner
+    learner.q_table[:] = 0.5
+    for _ in range(10):
+        model.step()
+    assert np.array_equal(learner.q_table, np.full_like(learner.q_table, 0.5))
+    assert learner.visits.sum() == 0
+
+    learning = _tabular_model()
+    for _ in range(10):
+        learning.step()
+    assert learning.swarm[0].learner.visits.sum() > 0

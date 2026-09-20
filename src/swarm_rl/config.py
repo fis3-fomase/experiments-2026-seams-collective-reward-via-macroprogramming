@@ -1,7 +1,4 @@
-"""Typed configuration, loaded from YAML.
-
-Uses the pydantic that ``phyelds`` already pins, so no extra validation dependency is added.
-"""
+"""Typed configuration, loaded from YAML."""
 
 from __future__ import annotations
 
@@ -72,6 +69,14 @@ class ObservationConfig(_Base):
     information: the temporal delta, the variation against the neighbours, the neighbour rank
     and (if enabled) the descent hint.
     """
+    include_position: bool = False
+    """Own position, scaled to [-1, 1] by the environment size.
+
+    Self-localisation, not simulator state: it says where the agent is, never where the goal is.
+    It is the one deliberate exception in this campaign -- the DTDE baseline is supposed to be able
+    to *memorise* a fixed goal from absolute coordinates, which is exactly what stops working when
+    the goal starts moving.
+    """
     include_descent_hint: bool = True
     """Unit vector toward the neighbour with the lowest field value.
 
@@ -82,7 +87,13 @@ class ObservationConfig(_Base):
 
 
 class RewardConfig(_Base):
-    kind: Literal["delta", "neg_distance"] = "delta"
+    kind: Literal["delta", "neg_distance", "local_goal"] = "delta"
+    """``delta``/``neg_distance`` come out of the collective computation; ``local_goal`` does not.
+
+    ``local_goal`` is ``0`` while the agent's own goal sensor fires and ``-1`` everywhere else: the
+    ablation that removes the collective term from the reward while leaving everything else --
+    including the field itself, which keeps being computed and logged -- untouched.
+    """
     disconnected_value: float = -1.0
     """Reward for an agent the field has not reached.
 
@@ -94,7 +105,7 @@ class RewardConfig(_Base):
 
 
 class RLConfig(_Base):
-    algorithm: Literal["td3", "dqn", "tabular", "random"] = "td3"
+    algorithm: Literal["td3", "dqn", "tabular", "random", "gnn_dqn"] = "td3"
     gamma: float = 0.95
     hidden: tuple[int, ...] = (64, 64)
     batch_size: int = 64
@@ -122,12 +133,32 @@ class RLConfig(_Base):
     tabular_bins: int = 6
     tabular_lr: float = 0.1
 
+    # Training regime
+    parameter_sharing: bool = False
+    """All agents share one set of parameters -- the scalable-MARL trick, and centralised training.
+
+    With ``tabular`` it is literally one Q-table every agent writes into; ``gnn_dqn`` is shared by
+    construction. Execution stays decentralised either way: each agent acts on its own observation.
+    """
+    frozen: bool = False
+    """Deploy mode: act, never learn. The execution half of CTDE."""
+    init_q: str | None = None
+    """``q_tables.npz`` to initialise the tabular learners from (the training half of CTDE)."""
+    init_policy: str | None = None
+    """``policy.pt`` to initialise the shared network from."""
+
 
 class LoggingConfig(_Base):
     log_every: int = 20
     out_dir: str = "runs"
     snapshot_every: int = 10
     """Steps between position snapshots written for the animation (0 disables)."""
+    q_snapshot_every: int = 0
+    """Steps between Q-table snapshots, written to ``q_tables.npz`` (0 disables).
+
+    Only meaningful for the tabular learner. With the ``goal_only`` observation a table is 36x5
+    floats, so this is cheap enough to leave on for a whole campaign.
+    """
 
 
 class Config(_Base):

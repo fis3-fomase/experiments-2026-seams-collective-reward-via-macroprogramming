@@ -24,6 +24,19 @@ def make_reward_fn(reward: RewardConfig, phyelds: PhyeldsConfig) -> RewardFn:
 
         return delta_reward
 
+    if reward.kind == "local_goal":
+
+        def local_goal(field: FieldOutput) -> float:
+            """r(t) = 0 while our own goal sensor fires, -1 otherwise.
+
+            The ablation: no collective term at all. The field is still computed around this agent,
+            it simply stops paying for it. Sparse and unshaped, which is the point -- it is what a
+            single robot with a proximity sensor and no swarm would have to learn from.
+            """
+            return 0.0 if field.is_source else -reward.clip
+
+        return local_goal
+
     def negative_distance(field: FieldOutput) -> float:
         """r(t) = -d(t), normalised. Unreached agents get the worst possible value."""
         if not field.is_connected:

@@ -133,6 +133,23 @@ class RoundRobinPool:
         return (agent_id for agent_id, cohort in self._cohort.items() if cohort == due)
 
 
+def make_pool(model: Any, config: RLConfig) -> LearnerPool:
+    """Pick how the population is driven: one learner per agent, or one shared network.
+
+    ``RoundRobinPool`` keeps the independent-learner setup the repo is built around. ``gnn_dqn``
+    is the opposite regime -- a single set of parameters, fed the whole communication graph -- and
+    it is the reason ``LearnerPool`` is a protocol rather than a concrete class.
+    """
+    if config.algorithm == "gnn_dqn":
+        from swarm_rl.rl.gnn_dqn import GraphDQNPool
+
+        return GraphDQNPool(model, config)
+    return RoundRobinPool(
+        {agent.unique_id: agent.learner for agent in model.swarm},
+        update_every=config.update_every,
+    )
+
+
 def make_learner(
     agent_id: int, features: Sequence[str], config: RLConfig, seed: int
 ) -> AgentLearner:
@@ -158,4 +175,8 @@ def make_learner(
         from swarm_rl.rl.dqn import DQNLearner
 
         return DQNLearner(agent_id, features, config, seed)
+    if config.algorithm == "gnn_dqn":
+        from swarm_rl.rl.gnn_dqn import SharedPolicyStub
+
+        return SharedPolicyStub(agent_id, features)
     raise ValueError(f"unknown rl algorithm: {config.algorithm}")

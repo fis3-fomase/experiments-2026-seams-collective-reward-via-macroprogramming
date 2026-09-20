@@ -1,0 +1,155 @@
+# The whole campaign, declaratively. `scripts/campaign.py` expands this into run directories.
+#
+# A group takes: `set` (fixed overrides), `grid` (cartesian product of axes), `cases` (named
+# one-off conditions), `seeds`, and `base`. Keys are dotted paths into the config.
+# String values may use {campaign}, {root} and {seed} -- that is how a CTDE deploy run points at
+# the weights its training run wrote.
+
+defaults:
+  base: configs/campaign_base.yaml
+  seeds: [42, 43, 44, 45, 46]
+
+groups:
+
+  # -- scenario 1: static goal, how far the reward reaches ---------------------------------------
+  radius_sweep:
+    grid:
+      simulation.communication_radius: [5, 8, 10, 15, 20, 30]
+      simulation.agents: [150, 300]
+
+  radius_sweep_large:
+    seeds: [42, 43, 44]           # the 600-agent cells are the expensive ones and the least noisy
+    set: {simulation.agents: 600}
+    grid:
+      simulation.communication_radius: [5, 10, 15, 30]
+
+  radius_sweep_random:            # the control: identical world and field, no learning
+    set: {rl.algorithm: random}
+    grid:
+      simulation.communication_radius: [5, 15, 30]
+      simulation.agents: [150, 300]
+
+  # -- scenario 2: the goal drifts away from where it was learned --------------------------------
+  moving_goal:
+    set:
+      simulation.goal_drift_after: 1000
+      simulation.goal_drift_velocity: [-0.05, -0.05]
+    grid:
+      simulation.communication_radius: [5, 8, 10, 15, 20, 30]
+      simulation.agents: [150, 300]
+
+  moving_goal_large:
+    seeds: [42, 43, 44]
+    set:
+      simulation.agents: 600
+      simulation.goal_drift_after: 1000
+      simulation.goal_drift_velocity: [-0.05, -0.05]
+    grid:
+      simulation.communication_radius: [10, 15, 30]
+
+  # -- scenario 3: walls, so the field has to become a geodesic ----------------------------------
+  obstacles:
+    set:
+      simulation.obstacles: [[0.0, 22.0, 70.0, 30.0], [30.0, 47.0, 100.0, 55.0],
+                             [0.0, 72.0, 70.0, 80.0]]
+    grid:
+      simulation.communication_radius: [10, 15, 20, 30]
+      simulation.agents: [150, 300]
+
+  obstacles_large:
+    seeds: [42, 43, 44]
+    set:
+      simulation.agents: 600
+      simulation.obstacles: [[0.0, 22.0, 70.0, 30.0], [30.0, 47.0, 100.0, 55.0],
+                             [0.0, 72.0, 70.0, 80.0]]
+    grid:
+      simulation.communication_radius: [10, 15, 20, 30]
+
+  # -- ablations, on the reference cell (300 agents, r=15) ---------------------------------------
+  ablations:
+    cases:
+      reference: {}
+      reward_local:            {reward.kind: local_goal}
+      reward_neg_distance:     {reward.kind: neg_distance}
+      reward_disconnected_0:   {reward.disconnected_value: 0.0}
+      obs_position:            {observation.include_position: true, rl.tabular_bins: 10}
+      dtde_position_local:     {observation.include_position: true, rl.tabular_bins: 10,
+                                reward.kind: local_goal}
+      shared_table:            {rl.parameter_sharing: true}
+      eps_end_001:             {rl.eps_end: 0.01}
+      eps_end_020:             {rl.eps_end: 0.2}
+      sensing_radius_6:        {simulation.goal_sensing_radius: 6.0}
+      sensing_radius_24:       {simulation.goal_sensing_radius: 24.0}
+      bins_2_single_state:     {rl.tabular_bins: 2}
+      gamma_0_myopic:          {rl.gamma: 0.0}
+      spawn_far_corner:        {simulation.spawn_region: [0.0, 0.0, 40.0, 40.0]}
+      random_control:          {rl.algorithm: random}
+
+  ablations_moving:
+    set:
+      simulation.goal_drift_after: 1000
+      simulation.goal_drift_velocity: [-0.05, -0.05]
+    cases:
+      reference: {}
+      reward_local:            {reward.kind: local_goal}
+      obs_position:            {observation.include_position: true, rl.tabular_bins: 10}
+      dtde_position_local:     {observation.include_position: true, rl.tabular_bins: 10,
+                                reward.kind: local_goal}
+      shared_table:            {rl.parameter_sharing: true}
+      eps_end_001:             {rl.eps_end: 0.01}
+      eps_end_020:             {rl.eps_end: 0.2}
+      drift_010:               {simulation.goal_drift_velocity: [-0.1, -0.1]}
+      drift_020:               {simulation.goal_drift_velocity: [-0.2, -0.2]}
+      random_control:          {rl.algorithm: random}
+
+  # -- CTDE: train once on the static goal, then deploy frozen ------------------------------------
+  ctde_train:
+    seeds: [42, 43, 44]
+    cases:
+      shared_table: {rl.parameter_sharing: true}
+      gnn:          {rl.algorithm: gnn_dqn, rl.hidden: [64, 64, 64, 64], rl.lr: 0.001,
+                     rl.update_every: 8, rl.batch_size: 32, rl.warmup_steps: 100}
+      gnn_local:    {rl.algorithm: gnn_dqn, rl.hidden: [64, 64, 64, 64], rl.lr: 0.001,
+                     rl.update_every: 8, rl.batch_size: 32, rl.warmup_steps: 100,
+                     reward.kind: local_goal}
+
+  ctde_deploy_static:           # sanity: the frozen policy on the world it was trained in
+    seeds: [42, 43, 44]
+    set: {rl.frozen: true, rl.eps_init: 0.05}
+    cases:
+      shared_table: {rl.parameter_sharing: true,
+                     rl.init_q: "{root}/ctde_train/shared_table/seed{seed}/q_tables.npz"}
+      gnn:          {rl.algorithm: gnn_dqn, rl.hidden: [64, 64, 64, 64],
+                     rl.init_policy: "{root}/ctde_train/gnn/seed{seed}/policy.pt"}
+      gnn_local:    {rl.algorithm: gnn_dqn, rl.hidden: [64, 64, 64, 64],
+                     reward.kind: local_goal,
+                     rl.init_policy: "{root}/ctde_train/gnn_local/seed{seed}/policy.pt"}
+
+  ctde_deploy_moving:           # the adaptivity test: the world moved, the policy cannot
+    seeds: [42, 43, 44]
+    set:
+      rl.frozen: true
+      rl.eps_init: 0.05
+      simulation.goal_drift_after: 1
+      simulation.goal_drift_velocity: [-0.05, -0.05]
+    cases:
+      shared_table: {rl.parameter_sharing: true,
+                     rl.init_q: "{root}/ctde_train/shared_table/seed{seed}/q_tables.npz"}
+      gnn:          {rl.algorithm: gnn_dqn, rl.hidden: [64, 64, 64, 64],
+                     rl.init_policy: "{root}/ctde_train/gnn/seed{seed}/policy.pt"}
+
+  gnn_online:                   # the same network, but still learning: freezing is the variable
+    seeds: [42, 43, 44]
+    set: {rl.algorithm: gnn_dqn, rl.lr: 0.001, rl.update_every: 8,
+          rl.batch_size: 32, rl.warmup_steps: 100}
+    cases:
+      # `hidden` sets the depth, and depth is how many hops of communication the network has.
+      # Two hops against a field that propagates without a depth limit is the comparison.
+      hops_2: {rl.hidden: [64, 64]}
+      hops_4: {rl.hidden: [64, 64, 64, 64]}
+      hops_8: {rl.hidden: [64, 64, 64, 64, 64, 64, 64, 64]}
+      hops_2_moving: {rl.hidden: [64, 64], simulation.goal_drift_after: 1000,
+                      simulation.goal_drift_velocity: [-0.05, -0.05]}
+      hops_8_moving: {rl.hidden: [64, 64, 64, 64, 64, 64, 64, 64],
+                      simulation.goal_drift_after: 1000,
+                      simulation.goal_drift_velocity: [-0.05, -0.05]}

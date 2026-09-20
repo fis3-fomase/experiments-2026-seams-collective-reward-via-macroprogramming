@@ -150,3 +150,39 @@ def test_info_age_reaches_the_observation_and_saturates():
     assert build(FieldOutput(distance=12.0, delta=0.0, is_source=False, info_age=10.0)) == 0.5
     assert build(FieldOutput(distance=12.0, delta=0.0, is_source=False, info_age=999.0)) == 1.0
     assert build(FieldOutput(distance=float("inf"), delta=0.0, is_source=False)) == 1.0
+
+
+def test_local_goal_reward_drops_the_collective_term():
+    """The ablation: 0 while our own sensor fires, -1 otherwise, whatever the field says."""
+    reward_fn = make_reward_fn(RewardConfig(kind="local_goal"), PhyeldsConfig())
+    sensing = FieldOutput(distance=3.0, delta=0.9, is_source=True)
+    improving = FieldOutput(distance=10.0, delta=0.9, is_source=False)
+    worsening = FieldOutput(distance=90.0, delta=-0.9, is_source=False)
+    unreached = FieldOutput(distance=float("inf"), delta=0.0, is_source=False)
+
+    assert reward_fn(sensing) == 0.0
+    # The collective signal is *there* and says these two are very different; this reward ignores it.
+    assert reward_fn(improving) == reward_fn(worsening) == reward_fn(unreached) == -1.0
+
+
+def test_position_is_self_localisation_not_knowledge_of_the_goal():
+    """``include_position`` hands over absolute coordinates -- but only the agent's own."""
+    with_position = ObservationConfig(goal_only=True, include_position=True)
+    assert feature_names(with_position) == ("senses_goal", "senses_obstacle", "pos_x", "pos_y")
+
+    field = FieldOutput(distance=12.0, delta=0.4, is_source=False)
+    build = lambda view, sim: build_observation(
+        view, field, observation=with_position, phyelds=PhyeldsConfig(), simulation=sim
+    )
+    view = LocalView(velocity=np.zeros(2), neighbour_ids=np.zeros(0, dtype=np.int64),
+                     neighbour_offsets=np.zeros((0, 2)), neighbour_velocities=np.zeros((0, 2)),
+                     position=np.array([75.0, 25.0]))
+
+    near, far = Config().simulation, SimulationConfig(goal=(5.0, 5.0))
+    assert np.array_equal(build(view, near), build(view, far)), "the goal must not move a feature"
+    # Scaled to [-1, 1] by the environment size, and it does move when the *agent* does.
+    assert build(view, near).tolist() == [0.0, 0.0, pytest.approx(0.5), pytest.approx(-0.5)]
+    moved = LocalView(velocity=np.zeros(2), neighbour_ids=np.zeros(0, dtype=np.int64),
+                      neighbour_offsets=np.zeros((0, 2)), neighbour_velocities=np.zeros((0, 2)),
+                      position=np.array([10.0, 90.0]))
+    assert not np.array_equal(build(view, near), build(moved, near))
