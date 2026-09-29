@@ -35,11 +35,6 @@ def boundary_pinned_fraction(
     positions: np.ndarray, width: float, height: float, tolerance: float = 0.5
 ) -> float:
     """Fraction of agents pressed against a wall.
-
-    Worth logging in its own right: a swarm that has learned to drift in one direction ends up
-    clipped against the boundary, and the resulting pile-up *looks* like progress in any
-    distance-to-goal metric if the goal happens to lie toward that wall. This number tells the
-    two apart.
     """
     if positions.size == 0:
         return 0.0

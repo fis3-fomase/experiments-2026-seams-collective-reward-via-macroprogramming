@@ -78,8 +78,6 @@ class Environment:
         n = len(positions)
         if self.obstacles.size == 0 or n == 0:
             return np.zeros((n, n), dtype=bool)
-        # ponytail: 5-point sampling along each link. Exact segment/AABB clipping only if an
-        # obstacle ever gets thinner than a fifth of the communication radius.
         t = np.linspace(0.0, 1.0, 5).reshape(-1, 1, 1, 1)
         points = positions[None, :, None, :] * (1.0 - t) + positions[None, None, :, :] * t
         inside = np.zeros(points.shape[:3], dtype=bool)
@@ -100,8 +98,6 @@ class Environment:
         command = np.clip(np.asarray(action, dtype=np.float64), -1.0, 1.0)
         velocity = command * self.max_speed
         target = self.clip_position(position + velocity * self.dt)
-        # Walking into an obstacle simply does not move the agent. One step is at most `max_speed`
-        # long and obstacles are far wider, so there is nothing to tunnel through.
         if self.clearance(target) <= 0.0:
             return position, np.zeros(2, dtype=np.float64)
         return target, velocity

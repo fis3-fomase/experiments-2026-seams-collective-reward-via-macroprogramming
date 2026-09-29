@@ -19,7 +19,18 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import pdist, squareform
 
 from swarm_rl.rl.discrete_actions import ACTION_NAMES, ACTIONS
-from swarm_rl.viz.style import AXIS, CONTROL, MUTED, NEGATIVE, SIZE_COLORS, strip
+from swarm_rl.viz.style import (
+    AXIS,
+    COL_W,
+    CONTROL,
+    MARKERS,
+    MUTED,
+    NEGATIVE,
+    SIZE_COLORS,
+    panel,
+    save,
+    strip,
+)
 
 MAX_CLUSTERS = 3
 """Scatter marks carry at most three validated hues; anything beyond that folds into 'other'."""
@@ -79,7 +90,7 @@ def divergence(tables: np.ndarray) -> float:
     return float(pdist(features).mean()) if len(features) > 1 else float("nan")
 
 
-def figure(run_dir: str | Path, path: Path, *, title: str, quiver_step: int = 400) -> Path:
+def figure(run_dir: str | Path, path: Path, *, quiver_step: int = 400) -> Path:
     """Three views of the same question: over time, in policy space, and in the arena.
 
     The arena view is drawn at ``quiver_step`` rather than at the end: once the swarm has arrived
@@ -94,18 +105,26 @@ def figure(run_dir: str | Path, path: Path, *, title: str, quiver_step: int = 40
     positions = snapshots["positions"][int(np.argmin(np.abs(snapshots["steps"] - shown_step)))]
     goal = np.atleast_2d(snapshots["goal"])[-1]
 
-    fig, axes = plt.subplots(1, 3, figsize=(14.5, 4.4), constrained_layout=True,
-                             width_ratios=[1.0, 1.0, 1.1])
+    # (a) and (b) are ordinary plots and pack into a top row; (c) is the arena and has to stay
+    # square, so it takes a row of its own.
+    fig, mosaic = plt.subplot_mosaic([["a", "b"], ["c", "c"]], figsize=(COL_W, 4.3),
+                                     constrained_layout=True,
+                                     height_ratios=[1.0, 1.55])
+    axes = [mosaic["a"], mosaic["b"], mosaic["c"]]
 
     # (a) how much the population disagrees, over the run
     spread = [divergence(tables[index]) for index in range(len(steps))]
     scores = [cluster_at(tables[index])[1] for index in range(len(steps))]
-    axes[0].plot(steps, spread, color=SIZE_COLORS[150], label="mean pairwise Q distance")
-    axes[0].plot(steps, scores, color=SIZE_COLORS[300], label="silhouette of 3 clusters")
+    axes[0].plot(steps, spread, color=SIZE_COLORS[150], marker="o", markevery=(0, 4),
+                 markeredgecolor="white", label="mean pairwise Q distance")
+    axes[0].plot(steps, scores, color=SIZE_COLORS[300], marker="s", markevery=(2, 4),
+                 ls="--", markeredgecolor="white", label="silhouette of 3 clusters")
     axes[0].set_xlabel("simulation step")
     axes[0].set_ylabel("policy disagreement")
-    axes[0].set_title("Do independent learners converge on one policy?")
-    axes[0].legend(loc="lower right")
+    # Headroom, or "upper right" lands on the curve that runs along the top.
+    axes[0].set_ylim(top=axes[0].get_ylim()[1] * 1.45)
+    panel(axes[0], "(a)")
+    axes[0].legend(loc="upper right", fontsize=7, handlelength=1.5)
     strip(axes[0])
 
     labels, score = cluster_at(tables[frame])
@@ -118,13 +137,14 @@ def figure(run_dir: str | Path, path: Path, *, title: str, quiver_step: int = 40
     for index, cluster in enumerate(np.unique(labels)):
         mask = labels == cluster
         colour = palette[index] if index < MAX_CLUSTERS else CONTROL
-        axes[1].scatter(projection[mask, 0], projection[mask, 1], s=22, color=colour,
-                        edgecolors="#fcfcfb", linewidths=0.8,
-                        label=f"cluster {cluster} ({int(mask.sum())} agents)")
-    axes[1].set_xlabel("first principal component of the Q preferences")
-    axes[1].set_ylabel("second")
-    axes[1].set_title(f"Policy space at step {shown_step} (silhouette {score:.2f})")
-    axes[1].legend(loc="best")
+        axes[1].scatter(projection[mask, 0], projection[mask, 1], s=10, color=colour,
+                        marker=MARKERS[index % len(MARKERS)], edgecolors="white",
+                        linewidths=0.4, label=f"cluster {cluster} ({int(mask.sum())})")
+    # "first principal component" overruns the right edge of a column-wide figure; the
+    # caption already says what the projection is.
+    axes[1].set_xlabel("PC 1")
+    axes[1].set_ylabel("PC 2")
+    panel(axes[1], f"(b) silhouette {score:.2f}")
     strip(axes[1])
 
     # (c) the same agents, where they actually are, and which way their policy pushes them
@@ -134,10 +154,9 @@ def figure(run_dir: str | Path, path: Path, *, title: str, quiver_step: int = 40
     width, height = snapshots["environment_size"]
     axes[2].quiver(positions[moving, 0], positions[moving, 1], steer[moving, 0], steer[moving, 1],
                    color=[palette[(labels[i] - 1) % MAX_CLUSTERS] for i in np.flatnonzero(moving)],
-                   scale=28, width=0.005, headwidth=3.5, alpha=0.85)
-    axes[2].scatter(positions[~moving, 0], positions[~moving, 1], s=14, color=MUTED,
-                    label=f"policy says STAY ({int((~moving).sum())})")
-    axes[2].scatter(*goal, marker="*", s=220, color=NEGATIVE, zorder=5, label="goal")
+                   scale=30, width=0.006, headwidth=3.5, alpha=0.85)
+    axes[2].scatter(positions[~moving, 0], positions[~moving, 1], s=3, color=MUTED, lw=0)
+    axes[2].scatter(*goal, marker="*", s=30, color=NEGATIVE, lw=0, zorder=5)
     axes[2].set_xlim(0, width)
     axes[2].set_ylim(0, height)
     axes[2].set_box_aspect(1)
@@ -146,14 +165,16 @@ def figure(run_dir: str | Path, path: Path, *, title: str, quiver_step: int = 40
     axes[2].grid(False)
     for side in axes[2].spines.values():
         side.set_color(AXIS)
-    axes[2].set_title(f"Learned heading at step {shown_step}, drawn where the agent stands")
-    axes[2].legend(loc="upper left", fontsize=8)
+        side.set_linewidth(0.5)
+    # No legend here: an arrow is its own key, and a box would sit on top of the swarm.
+    # What the grey dots and the star are is caption material.
+    panel(axes[2], f"(c) step {shown_step}, {int((~moving).sum())} agents stay")
+    # (b) and (c) colour by the same clusters, so one key at the foot serves both and
+    # neither has to carry a box on top of its own data.
+    fig.legend(*axes[1].get_legend_handles_labels(), loc="outside lower center",
+               ncols=MAX_CLUSTERS, handletextpad=0.35, columnspacing=1.0)
 
-    fig.suptitle(title, x=0.01, ha="left")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150, bbox_inches="tight")
-    plt.close(fig)
-    return path
+    return save(fig, path)
 
 
 def summary(run_dir: str | Path) -> pd.DataFrame:

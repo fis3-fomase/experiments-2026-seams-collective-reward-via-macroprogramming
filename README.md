@@ -17,6 +17,23 @@ Summarizing:
 | adaptation | **TorchRL / PyTorch** | one independent online learner per agent |
 
 
+## What it looks like
+
+Every clip is one run from the campaign, 2000 steps. A dot is an agent, coloured by the distance estimate the swarm computed for it -- **green** near the goal through to **dark purple** far from it, **grey** where the field never arrived at all. A **red ring** is an agent
+close enough to sense the goal itself, so it is a source of the field; the **star** is the goal.
+Nothing in the learning path ever sees the star.
+
+| | |
+|---|---|
+| ![150 agents at radius 15](docs/media/swarm-arrives.gif) | ![the same swarm at radius 5](docs/media/swarm-stranded.gif) |
+| **It works.** 150 agents, communication radius 15. The wavefront leaves the sources, spreads hop by hop, and the swarm follows the reward it built. | **It fails.** The same swarm at radius 5. The graph is below percolation, the field reaches 6 % of the agents, and the other 94 % are paid -1 for ever. |
+| ![a goal that drifts](docs/media/moving-goal.gif) | ![three walls](docs/media/obstacles.gif) |
+| **It follows.** The goal starts drifting at step 1000 and nobody is told. The sources lose sight of it, the field re-anchors on whoever sees it next. | **It goes around.** Three walls block radio as well as bodies, so the estimate is the length of the detour, not the straight line. |
+
+The same clips as MP4 -- a third of the size, and the ones to put in a talk -- are next to them
+in `docs/media/`. Regenerate the lot with `uv run python scripts/animate.py --readme`.
+
+
 ## Quick start
 
 ```bash
@@ -26,12 +43,12 @@ uv run pytest -q
 uv run python scripts/run.py --config configs/default.yaml            # ~3 min, 100 agents
 uv run python scripts/run.py --config configs/random_baseline.yaml    # the control
 uv run python scripts/evaluate.py runs/<td3-run> runs/<random-run> --compare runs/compare.png
-uv run python scripts/animate.py runs/<td3-run>                       # GIF of the swarm
+uv run python scripts/animate.py runs/<td3-run> --out clip.mp4         # GIF or MP4 of the swarm
 uv run solara run src/swarm_rl/viz/app.py                             # live dashboard
 
 uv run python scripts/campaign.py --dry-run                           # the whole grid + its cost
 uv run python scripts/campaign.py --jobs 8                            # run it (resumable)
-uv run python scripts/report.py runs/campaign                         # figures + report.md
+uv run python scripts/report.py runs/campaign                         # figures (pdf+png), tables, report.md
 ```
 
 ### The live dashboard
@@ -249,18 +266,38 @@ the report reads.
 
 ## The report
 
-`scripts/report.py` reads the manifest and writes `reports/<campaign>/`: the figures, a
+`scripts/report.py` reads the run directories and writes `reports/<campaign>/`: the figures, a
 `summary.csv` with one row per run (final-window means, not a single final step), and a `report.md`
 that embeds them section by section. Groups that have not run yet are skipped with a note, so it
 also works on a campaign that is still going.
 
+**The figures are drawn for the paper, not for the screen.** Every one is written twice -- a
+vector `.pdf` at IEEEtran's own geometry (3.5 in for a `figure`, 7.16 in for a `figure*`) and a
+`.png` so the markdown previews -- in a Times-metric serif at the size the body text will be, with
+TrueType-embedded fonts. Nothing inside a figure is prose: panels are tagged `(a)`, `(b)`, and
+what they mean lives in the caption. `report.md` ends with the `\begin{figure*}` blocks and
+`\input` lines ready to paste, captions included.
+
+Three comparative tables are written as booktabs `.tex` beside them: `tab1-reach.tex` (near-goal
+fraction against radius and swarm size), `tab2-ablations.tex` (every condition with a still goal
+and a drifting one) and `tab3-regimes.tex` (DTDE against CTDE, online and frozen).
+
 The headline metric is the *fraction* of agents near the goal, so 150, 300 and 600 agents are
 comparable, and every performance panel carries the random-policy control as a grey reference band.
 Colour is assigned by what it encodes rather than by taste: communication radius is an ordered
-quantity, so it gets one hue light-to-dark (and only four steps, because more blues than that stop
-being separable -- the remaining radii are drawn as grey context); swarm size is an identity, so it
-gets three distinct hues; an ablation delta has a sign, so it gets a diverging pair around a
-neutral grey. The palettes were checked with a colour-vision validator rather than by eye.
+quantity, so it gets a perceptually-uniform ramp sampled from viridis, four steps (more than that
+stop being separable -- the remaining radii are drawn as grey context); swarm size is an identity,
+so it gets three distinct hues; an ablation delta has a sign, so it gets a diverging pair around a
+neutral grey. The ramp varies hue as well as lightness on purpose: a single-hue ramp put its
+lightest step at a contrast of 1.9 against white, which is not a line anybody can see in print.
+The arena's distance shading is a separate, quieter ramp -- by the last frame nearly every agent
+that heard anything is at the goal, so it has little left to say and should not outshout who
+arrived and who never heard a thing. The palettes were checked with a colour-vision validator
+rather than by eye.
+
+Colour is never the only channel. `style.METHOD` maps each condition to a colour *and* a marker
+*and* a dash pattern, keyed by the condition's own name, so the same method is drawn the same way
+in every figure and the figures still read when the paper is printed in greyscale.
 
 `viz/qclusters.py` answers the question independent learning raises on its own: every agent owns
 its Q-table and never shares a parameter, so did they converge on one policy or several? It

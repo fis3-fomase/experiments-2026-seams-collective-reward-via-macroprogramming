@@ -183,13 +183,10 @@ class TD3Learner(AgentLearner):
             self._updates += 1
             update_actor = self._updates % self.config.policy_delay == 0
 
-            # Both backward passes run before either optimiser step: the actor loss is a function
-            # of the critic parameters, so stepping the critic first would invalidate its graph.
             if update_actor:
                 actor_loss = losses["loss_actor"]
                 self.actor_optimizer.zero_grad(set_to_none=True)
                 actor_loss.backward(retain_graph=True)
-            # The actor backward also leaves gradients on the critic parameters; clear them.
             self.critic_optimizer.zero_grad(set_to_none=True)
             critic_loss.backward()
             self.critic_optimizer.step()

@@ -181,3 +181,29 @@ def with_ci(frame: pd.DataFrame, by: list[str], value: str,
         out["lo"] = out["lo"].clip(*bounds)
         out["hi"] = out["hi"].clip(*bounds)
     return out
+
+
+# -- LaTeX ----------------------------------------------------------------------------------------
+
+
+def tex(text: str) -> str:
+    """Escape the characters that appear in our own labels. Not a general LaTeX escaper."""
+    for char in ("&", "%", "#", "_"):
+        text = text.replace(char, "\\" + char)
+    return text
+
+
+def latex_table(frame: pd.DataFrame, caption: str, label: str, *, wide: bool = False,
+                column_format: str | None = None) -> str:
+    """A booktabs table, ready to ``\\input``. pandas already ships the emitter.
+
+    Nothing is escaped on the way out: the frames handed here carry deliberate maths
+    (``$\\pm$``, ``$\\Delta$``), and label text goes through ``tex`` when it is built.
+    """
+    body = (frame.style.hide(axis="index")
+            .format(na_rep="--", precision=3)
+            .to_latex(hrules=True,
+                      column_format=column_format or "l" + "r" * (frame.shape[1] - 1)))
+    environment = "table*" if wide else "table"
+    return (f"\\begin{{{environment}}}[t]\n\\centering\n\\caption{{{caption}}}\n"
+            f"\\label{{{label}}}\n{body}\\end{{{environment}}}\n")

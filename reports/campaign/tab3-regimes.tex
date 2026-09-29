@@ -1,0 +1,19 @@
+\begin{table*}[t]
+\centering
+\caption{Training regimes at the reference cell (300 agents, radius 15). $f$ is the fraction of the swarm near the goal over the final 200 steps, $d$ the mean ground-truth distance; \emph{train} is learning online, \emph{frozen} is the resulting weights deployed without learning in the world they trained in, and \emph{drift} the same weights with a goal that moves. Both columns are needed: every graph network reaches $f = 0$, and only $d$ separates them.}
+\label{tab:regimes}
+\begin{tabular}{lrrrrrr}
+\toprule
+regime & train $f$ & train $d$ & frozen $f$ & frozen $d$ & drift $f$ & drift $d$ \\
+\midrule
+DTDE, independent (ours) & 0.98 & 10.4 & -- & -- & -- & -- \\
+random policy & 0.08 & 53.0 & -- & -- & -- & -- \\
+CTDE, shared Q-table & 0.76 & 13.9 & 0.03 & 77.7 & 0.06 & 47.1 \\
+CTDE, GNN (shared) & 0.00 & 26.2 & 0.17 & 34.1 & 0.00 & 104.4 \\
+CTDE, GNN (local reward) & 0.43 & 50.0 & 0.06 & 85.4 & -- & -- \\
+CTDE, GNN, 2 hops, online & 0.00 & 34.3 & -- & -- & -- & -- \\
+CTDE, GNN, 4 hops, online & 0.00 & 26.2 & -- & -- & -- & -- \\
+CTDE, GNN, 8 hops, online & 0.00 & 24.8 & -- & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}

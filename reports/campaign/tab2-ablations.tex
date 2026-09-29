@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{One change at a time against the reference cell (300 agents, radius 15, five seeds): fraction of the swarm near the goal with a still goal and with a goal that drifts from step 1000, and the difference between them. Each condition is named by what it changes; \emph{collective reward} is the reference, $r(t) = d(t-1) - d(t)$ with the two sensor bits as the only observation. Conditions that were only run with a still goal are marked --.}
+\label{tab:ablations}
+\begin{tabular}{lrrr}
+\toprule
+condition & still goal & drifting goal & $\Delta$ \\
+\midrule
+obs. + own position & 0.986 & 0.660 & -0.326 \\
+collective reward & 0.984 & 0.984 & +0.000 \\
+disconnected pays 0 & 0.982 & -- & -- \\
+$\epsilon$ floor 0.20 & 0.981 & 0.980 & -0.001 \\
+$\epsilon$ floor 0.01 & 0.980 & 0.977 & -0.002 \\
+sensing radius 6 & 0.976 & -- & -- \\
+myopic ($\gamma = 0$) & 0.948 & -- & -- \\
+single state & 0.932 & -- & -- \\
+shared Q-table & 0.608 & 0.284 & -0.325 \\
+reward $-d(t)$ & 0.235 & -- & -- \\
+position + local reward & 0.088 & 0.066 & -0.022 \\
+random & 0.082 & 0.071 & -0.010 \\
+local reward & 0.052 & 0.028 & -0.024 \\
+sensing radius 24 & 0.033 & -- & -- \\
+spawned far away & 0.000 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
