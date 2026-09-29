@@ -21,6 +21,7 @@ from scipy.spatial.distance import pdist, squareform
 from swarm_rl.rl.discrete_actions import ACTION_NAMES, ACTIONS
 from swarm_rl.viz.style import (
     AXIS,
+    CATEGORICAL,
     COL_W,
     CONTROL,
     MARKERS,
@@ -174,6 +175,101 @@ def figure(run_dir: str | Path, path: Path, *, quiver_step: int = 400) -> Path:
     fig.legend(*axes[1].get_legend_handles_labels(), loc="outside lower center",
                ncols=MAX_CLUSTERS, handletextpad=0.35, columnspacing=1.0)
 
+    return save(fig, path)
+
+
+def _recovery(run_dir: str | Path, step: int | None) -> tuple[np.ndarray, np.ndarray,
+                                                             np.ndarray]:
+    """At ``step`` (default: the last checkpoint): positions, goal, and every agent's greedy
+    action in the row where it does not sense the goal -- its *recovery* move, the one that has
+    to bring it back once it loses sight of the goal."""
+    with np.load(Path(run_dir) / "q_tables.npz") as data:
+        steps, tables, visits = data["steps"], data["tables"], data["visits"]
+    snapshots = np.load(Path(run_dir) / "snapshots.npz")
+    k = len(steps) - 1 if step is None else int(np.argmin(np.abs(steps - step)))
+    frame = int(np.argmin(np.abs(snapshots["steps"] - steps[k])))
+    # Early on almost nobody senses the goal, so the busiest row is the non-sensing one.
+    row = int(visits[0].sum(axis=0).argmax())
+    return (snapshots["positions"][frame], np.atleast_2d(snapshots["goal"])[-1],
+            tables[k][:, row, :].argmax(axis=-1))
+
+
+def alignment(run_dir: str | Path, *, step: int | None = None, shuffles: int = 2000,
+              seed: int = 0) -> tuple[float, float, float]:
+    """Mean cosine between each agent's recovery heading and its own direction to the goal,
+    the same with headings shuffled among agents, and the permutation p-value."""
+    positions, goal, greedy = _recovery(run_dir, step)
+    moving = greedy != ACTION_NAMES.index("STAY")
+    heading = ACTIONS[greedy[moving]]
+    towards = goal - positions[moving]
+    towards /= np.maximum(np.linalg.norm(towards, axis=1, keepdims=True), 1e-9)
+    true = float((heading * towards).sum(axis=1).mean())
+    rng = np.random.default_rng(seed)
+    null = np.array([(heading[rng.permutation(len(heading))] * towards).sum(axis=1).mean()
+                     for _ in range(shuffles)])
+    return true, float(null.mean()), float((null >= true).mean())
+
+
+def meso_figure(run_dirs: list[str | Path], path: Path, *, step: int | None = None,
+                sensing_radius: float = 12.0, zoom: float = 22.0) -> Path:
+    """The meso level at convergence: a ring around the goal, split like a compass.
+
+    Each agent is drawn with its recovery heading. (a) zooms on the goal in one run, since by
+    then the whole swarm is within a few sensing radii of it; (b) pools every run, as where each
+    heading's agents sit around the goal. Four modes, each opposite its own heading, is the
+    structure: nobody shared a parameter, and every side of the ring learned its way back.
+    """
+    names = ("NORTH", "EAST", "SOUTH", "WEST")
+    colours = {ACTION_NAMES.index(name): CATEGORICAL[i] for i, name in enumerate(names)}
+    fig, axes = plt.subplots(1, 2, figsize=(COL_W, 1.8), constrained_layout=True,
+                             width_ratios=[1.0, 1.3])
+
+    positions, goal, greedy = _recovery(run_dirs[0], step)
+    width, height = np.load(Path(run_dirs[0]) / "snapshots.npz")["environment_size"]
+    steer = ACTIONS[greedy]
+    for action, colour in colours.items():
+        mask = greedy == action
+        axes[0].quiver(positions[mask, 0], positions[mask, 1], steer[mask, 0], steer[mask, 1],
+                       color=colour, scale=22, width=0.011, headwidth=3.2, zorder=3)
+    still = greedy == ACTION_NAMES.index("STAY")
+    axes[0].scatter(positions[still, 0], positions[still, 1], s=3, color=CONTROL, lw=0)
+    axes[0].add_patch(plt.Circle(goal, sensing_radius, fill=False, ls="--", lw=0.6,
+                                 color=MUTED, zorder=1))
+    axes[0].scatter(*goal, marker="*", s=40, color=NEGATIVE, lw=0, zorder=5)
+    axes[0].set_xlim(goal[0] - zoom, min(goal[0] + zoom, width))
+    axes[0].set_ylim(goal[1] - zoom, min(goal[1] + zoom, height))
+    axes[0].set_aspect("equal")
+    axes[0].set_xticks([])
+    axes[0].set_yticks([])
+    axes[0].grid(False)
+    for side in axes[0].spines.values():
+        side.set_color(AXIS)
+        side.set_linewidth(0.5)
+    panel(axes[0], "(a)")
+
+    where: dict[int, list[float]] = {action: [] for action in colours}
+    for run_dir in run_dirs:
+        positions, goal, greedy = _recovery(run_dir, step)
+        offset = positions - goal
+        angle = np.degrees(np.arctan2(offset[:, 1], offset[:, 0]))
+        for action in where:
+            where[action].extend(angle[greedy == action])
+    bins = np.arange(-180, 181, 15)
+    for action, colour in colours.items():
+        axes[1].hist(where[action], bins=bins, histtype="step", lw=1.3, color=colour,
+                     label=f"heads {ACTION_NAMES[action][0]}", zorder=2)
+    axes[1].set_xticks([-180, -90, 0, 90, 180], ["W", "S", "E", "N", "W"])
+    axes[1].set_xlim(-180, 180)
+    axes[1].set_xlabel("position around the goal")
+    axes[1].set_ylabel("agents")
+    axes[1].legend(loc="upper center", ncols=4, fontsize=6.5, handlelength=1.0,
+                   columnspacing=0.6, handletextpad=0.3, borderaxespad=0.2)
+    # Headroom for the legend, and no tick up there for it to cover.
+    peak = axes[1].get_ylim()[1]
+    axes[1].set_yticks([t for t in axes[1].get_yticks() if 0 <= t <= peak])
+    axes[1].set_ylim(0, peak * 1.3)
+    panel(axes[1], "(b)")
+    strip(axes[1])
     return save(fig, path)
 
 

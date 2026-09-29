@@ -71,6 +71,29 @@ def _band(axis, frame: pd.DataFrame, metric: str, colour: str,
 # -- 1. scaling ----------------------------------------------------------------------------------
 
 
+def _reach_lines(axis, data: pd.DataFrame, control: pd.DataFrame, x: str) -> None:
+    """Near-goal fraction against ``x``, one line per swarm size, over the random band."""
+    if not control.empty:
+        level = control["near_fraction"]
+        axis.axhspan(level.min(), level.max(), color=CONTROL, alpha=0.45, lw=0, zorder=0)
+        axis.annotate("random", xy=(0.02, level.max()), xycoords=("axes fraction", "data"),
+                      xytext=(0, 2), textcoords="offset points", color=INK_SOFT, fontsize=7.5)
+    for index, (size, colour) in enumerate(SIZE_COLORS.items()):
+        subset = data[data["agents"] == size]
+        if subset.empty:
+            continue
+        # Always aggregate over seeds by the *cell* (the radius that was configured); the
+        # measured degree is an outcome, so it is averaged inside the cell, never grouped on.
+        cell = with_ci(subset, ["communication_radius"], "near_fraction")
+        cell[x] = (cell["communication_radius"] if x == "communication_radius"
+                   else subset.groupby("communication_radius")["final_mean_degree"].mean()
+                   .reindex(cell["communication_radius"]).to_numpy())
+        cell = cell.sort_values(x)
+        axis.fill_between(cell[x], cell["lo"], cell["hi"], color=colour, alpha=0.16, lw=0)
+        axis.plot(cell[x], cell["mean"], color=colour, marker=MARKERS[index],
+                  markeredgecolor="white", label=f"{size} agents")
+
+
 def scaling(summary: pd.DataFrame, path: Path, *, groups: tuple[str, ...],
             control_groups: tuple[str, ...] = ()) -> Path:
     """Does performance depend on the swarm size, or only on how many neighbours each agent has?"""
@@ -83,25 +106,7 @@ def scaling(summary: pd.DataFrame, path: Path, *, groups: tuple[str, ...],
         ("(a)", axes[0], "communication_radius", "communication radius (arena units)"),
         ("(b)", axes[1], "final_mean_degree", "neighbours per agent (measured)"),
     ):
-        if not control.empty:
-            level = control["near_fraction"]
-            axis.axhspan(level.min(), level.max(), color=CONTROL, alpha=0.45, lw=0, zorder=0)
-            axis.annotate("random", xy=(0.02, level.max()), xycoords=("axes fraction", "data"),
-                          xytext=(0, 2), textcoords="offset points", color=INK_SOFT, fontsize=7.5)
-        for index, (size, colour) in enumerate(SIZE_COLORS.items()):
-            subset = data[data["agents"] == size]
-            if subset.empty:
-                continue
-            # Always aggregate over seeds by the *cell* (the radius that was configured); the
-            # measured degree is an outcome, so it is averaged inside the cell, never grouped on.
-            cell = with_ci(subset, ["communication_radius"], "near_fraction")
-            cell[x] = (cell["communication_radius"] if x == "communication_radius"
-                       else subset.groupby("communication_radius")["final_mean_degree"].mean()
-                       .reindex(cell["communication_radius"]).to_numpy())
-            cell = cell.sort_values(x)
-            axis.fill_between(cell[x], cell["lo"], cell["hi"], color=colour, alpha=0.16, lw=0)
-            axis.plot(cell[x], cell["mean"], color=colour, marker=MARKERS[index],
-                      markeredgecolor="white", label=f"{size} agents")
+        _reach_lines(axis, data, control, x)
         axis.set_xlabel(xlabel)
         axis.set_ylim(-0.03, 1.05)
         panel(axis, tag)
@@ -111,6 +116,32 @@ def scaling(summary: pd.DataFrame, path: Path, *, groups: tuple[str, ...],
         axis.set_ylabel("near-goal fraction")
     figure.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=3,
                   handletextpad=0.35, columnspacing=1.0)
+    return save(figure, path)
+
+
+def reach_compact(summary: pd.DataFrame, path: Path, *, panels: dict[str, tuple[str, ...]],
+                  control_groups: tuple[str, ...] = ()) -> Path:
+    """The scaling figure in one row: one panel per world, against measured degree only.
+
+    Degree is the axis on which the swarm sizes collapse, so it is the one worth the space; the
+    configured radius is in the caption and in the full-size figure.
+    """
+    control = summary[summary["group"].isin(control_groups)]
+    figure, axes = plt.subplots(1, len(panels), figsize=(COL_W, 1.85), sharey=True,
+                                constrained_layout=True)
+    for index, (axis, (title, groups)) in enumerate(zip(np.atleast_1d(axes), panels.items(),
+                                                        strict=True)):
+        # The control was only run in the open arena; it is not a band for the walled one.
+        _reach_lines(axis, summary[summary["group"].isin(groups)],
+                     control if index == 0 else control.iloc[:0], "final_mean_degree")
+        axis.set_xscale("log")
+        axis.set_ylim(-0.03, 1.05)
+        axis.set_xlabel("neighbours per agent")
+        panel(axis, f"({'ab'[index]}) {title}")
+        strip(axis)
+    np.atleast_1d(axes)[0].set_ylabel("near-goal fraction")
+    figure.legend(*np.atleast_1d(axes)[0].get_legend_handles_labels(), loc="outside lower center",
+                  ncols=3, handletextpad=0.35, columnspacing=1.0)
     return save(figure, path)
 
 
@@ -317,6 +348,37 @@ def adaptivity(summary: pd.DataFrame, curves: pd.DataFrame, path: Path, *, cases
     return save(figure, path)
 
 
+def adaptivity_compact(curves: pd.DataFrame, path: Path, *, cases: dict[str, str],
+                       drift_at: int) -> Path:
+    """Who follows a goal that moves, as one short panel of near-goal fraction over time.
+
+    Panel (b) of ``adaptivity`` restates the last 200 steps of (a) as bars, and the ablation
+    figure restates them again as deltas; one curve per condition carries all of it.
+    """
+    figure, axis = plt.subplots(figsize=(COL_W, 1.95), constrained_layout=True)
+    for index, (case, label) in enumerate(cases.items()):
+        facet = curves[curves["case"] == case]
+        if facet.empty:
+            continue
+        colour, marker, dash = method_style(case)
+        series = _band(axis, facet, "near_fraction", colour, bounds=(0.0, 1.0))
+        axis.plot(series.index, series.to_numpy(), color=colour, label=label, ls=dash,
+                  marker=marker, markevery=(index * 4, 24), markeredgecolor="white")
+    axis.axvline(drift_at, color=MUTED, lw=0.6, zorder=0.5)
+    axis.annotate("goal starts drifting", xy=(drift_at, 1.10), xytext=(2, 0),
+                  textcoords="offset points", color=INK_SOFT, fontsize=7.5, va="top")
+    axis.set_xlim(0, curves["step"].max() + 10)
+    axis.set_ylim(-0.03, 1.10)
+    axis.set_xlabel("simulation step")
+    axis.set_ylabel("near-goal fraction")
+    strip(axis)
+    # Two balanced rows: four entries in three columns leave one stranded on its own.
+    figure.legend(*axis.get_legend_handles_labels(), loc="outside lower center",
+                  ncols=(len(cases) + 1) // 2, handletextpad=0.35, columnspacing=0.8,
+                  fontsize=7.5)
+    return save(figure, path)
+
+
 # -- 5. ablations ---------------------------------------------------------------------------------
 
 
@@ -433,3 +495,4 @@ def regime_curves(curves: pd.DataFrame, path: Path, *,
     figure.legend(handles, names, loc="outside lower center", ncols=min(len(handles), 3),
                   handletextpad=0.35, columnspacing=1.0)
     return save(figure, path)
+

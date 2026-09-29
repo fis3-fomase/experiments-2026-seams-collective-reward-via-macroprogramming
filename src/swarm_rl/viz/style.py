@@ -71,8 +71,9 @@ METHOD = {
     "gnn": (CATEGORICAL[2], "^", ":"),
     "gnn_local": (CATEGORICAL[3], "v", (0, (3, 1, 1, 1))),
     "reward_local": (CATEGORICAL[4], "D", "-."),
-    "dtde_position_local": (CATEGORICAL[5], "P", "--"),
-    "obs_position": (CATEGORICAL[6], "X", "-."),
+    # Not indigo: drawn next to the blue reference, the two read as one series.
+    "dtde_position_local": (CATEGORICAL[6], "P", "--"),
+    "obs_position": (CATEGORICAL[5], "X", "-."),
     "eps_end_001": (CATEGORICAL[3], "v", ":"),
     "eps_end_020": (CATEGORICAL[6], "X", (0, (3, 1, 1, 1))),
     "random_control": (CONTROL, "", "-"),

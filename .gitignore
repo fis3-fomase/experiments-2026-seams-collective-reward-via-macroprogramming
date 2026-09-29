@@ -1,5 +1,5 @@
 # generated experiment output
-runs/
+/runs
 
 # python
 __pycache__/

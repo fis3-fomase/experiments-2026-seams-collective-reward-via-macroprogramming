@@ -165,6 +165,19 @@ Every agent owns its Q-table and never shares a parameter. Clustering those tabl
 | 1900 | 1.34 | 0.215 | 0.48 | 5 | 2 |
 | 2000 | 1.342 | 0.214 | 0.507 | 5 | 2 |
 
+![Meso-level structure at convergence (last checkpoint), reference cell, still goal. (a) Each agent's recovery heading -- its greedy move when it does not sense the goal -- around the goal (first seed); dashed: the goal-sensing radius. (b) Where the agents of each heading sit around the goal, pooled over seeds.](A7-meso-structure.png)
+
+*Meso-level structure at convergence (last checkpoint), reference cell, still goal. (a) Each agent's recovery heading -- its greedy move when it does not sense the goal -- around the goal (first seed); dashed: the goal-sensing radius. (b) Where the agents of each heading sit around the goal, pooled over seeds.*
+
+
+| alignment | shuffled | p | seed |
+|---|---|---|---|
+| 0.704 | 0.002 | 0.0 | seed42 |
+| 0.693 | 0.006 | 0.0 | seed43 |
+| 0.717 | 0.001 | 0.0 | seed44 |
+| 0.707 | 0.0 | 0.0 | seed45 |
+| 0.764 | 0.005 | 0.0 | seed46 |
+
 
 ## Appendix: the arenas in a single row
 
@@ -177,6 +190,14 @@ The same two figures at three radii instead of four, one row instead of two. Hal
 ![Compact alternative to the four-panel obstacle arena: 300 agents in the S-corridor at three radii, same key as above. Even at $r = 30$, a radius a third of the arena wide, a fifth of the swarm never gets round the walls.](A3-arena-obstacles-compact.png)
 
 *Compact alternative to the four-panel obstacle arena: 300 agents in the S-corridor at three radii, same key as above. Even at $r = 30$, a radius a third of the arena wide, a fifth of the swarm never gets round the walls.*
+
+![Compact alternative to the two scaling figures: near-goal fraction over the final 200 steps against the neighbours each agent measured, without walls (a) and with them (b). Each point is one communication radius; bands are 95 % Student-t intervals over seeds; the grey band is the random policy.](A4-reach-compact.png)
+
+*Compact alternative to the two scaling figures: near-goal fraction over the final 200 steps against the neighbours each agent measured, without walls (a) and with them (b). Each point is one communication radius; bands are 95 % Student-t intervals over seeds; the grey band is the random policy.*
+
+![Compact alternative to the adaptivity figure: near-goal fraction over a run whose goal starts drifting at step 1000, 300 agents at radius 15. Bands are 95 % intervals over seeds.](A5-adaptivity-compact.png)
+
+*Compact alternative to the adaptivity figure: near-goal fraction over a run whose goal starts drifting at step 1000, 300 agents at radius 15. Bands are 95 % intervals over seeds.*
 
 
 ## Appendix: every ablation, still goal
@@ -372,12 +393,21 @@ Every figure is also written as a `.pdf` at the width it was drawn for, and the 
 \input{tab1-reach.tex}
 \input{tab2-ablations.tex}
 \input{tab3-regimes.tex}
+\input{tab4-conditions.tex}
+\input{tab5-reach-scenarios.tex}
 ```
 
 
 Appendix figures:
 
 ```latex
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{A7-meso-structure.pdf}
+  \caption{Meso-level structure at convergence (last checkpoint), reference cell, still goal. (a) Each agent's recovery heading -- its greedy move when it does not sense the goal -- around the goal (first seed); dashed: the goal-sensing radius. (b) Where the agents of each heading sit around the goal, pooled over seeds.}
+  \label{fig:A7-meso-structure}
+\end{figure}
+
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{A2-arena-compact.pdf}
@@ -390,6 +420,20 @@ Appendix figures:
   \includegraphics[width=\columnwidth]{A3-arena-obstacles-compact.pdf}
   \caption{Compact alternative to the four-panel obstacle arena: 300 agents in the S-corridor at three radii, same key as above. Even at $r = 30$, a radius a third of the arena wide, a fifth of the swarm never gets round the walls.}
   \label{fig:A3-arena-obstacles-compact}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{A4-reach-compact.pdf}
+  \caption{Compact alternative to the two scaling figures: near-goal fraction over the final 200 steps against the neighbours each agent measured, without walls (a) and with them (b). Each point is one communication radius; bands are 95 \% Student-t intervals over seeds; the grey band is the random policy.}
+  \label{fig:A4-reach-compact}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{A5-adaptivity-compact.pdf}
+  \caption{Compact alternative to the adaptivity figure: near-goal fraction over a run whose goal starts drifting at step 1000, 300 agents at radius 15. Bands are 95 \% intervals over seeds.}
+  \label{fig:A5-adaptivity-compact}
 \end{figure}
 
 \begin{figure}[t]

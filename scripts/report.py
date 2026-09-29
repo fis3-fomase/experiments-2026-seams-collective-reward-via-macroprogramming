@@ -58,7 +58,7 @@ SHORT_LABELS = {
     "reward_local": "local reward",
     "reward_neg_distance": "reward $-d(t)$",
     "reward_disconnected_0": "disconnected pays 0",
-    "obs_position": "obs. + own position",
+    "obs_position": "self-localized",
     "dtde_position_local": "position + local reward",
     "shared_table": "shared Q-table",
     "eps_end_001": "$\\epsilon$ floor 0.01",
@@ -233,6 +233,116 @@ def _ablation_table(summary: pd.DataFrame) -> pd.DataFrame:
             "$\\Delta$": "--" if pd.isna(drift) else f"{drift - still.loc[case, 'mean']:+.3f}",
         })
     return pd.DataFrame(rows)
+
+
+CONDITION_ROWS = (
+    ("collective reward (ours)", ("ablations", "reference"), ("ablations_moving", "reference"),
+     True),
+    (r"\quad drift $2v$", None, ("ablations_moving", "drift_010"), False),
+    (r"\quad drift $4v$", None, ("ablations_moving", "drift_020"), False),
+    None,
+    ("local reward", ("ablations", "reward_local"), ("ablations_moving", "reward_local"), True),
+    ("self-localized collective", ("ablations", "obs_position"),
+     ("ablations_moving", "obs_position"), True),
+    ("shared Q-table", ("ablations", "shared_table"), ("ablations_moving", "shared_table"), True),
+    (r"\quad frozen$^\dagger$", ("ctde_deploy_static", "shared_table"),
+     ("ctde_deploy_moving", "shared_table"), True),
+    ("random policy", ("ablations", "random_control"), ("ablations_moving", "random_control"),
+     True),
+)
+r"""The paper's table of conditions: (label, still-goal run, drifting-goal run, ranked); None is
+a rule. Ranked rows compete for the underlined best; the drift-speed rows are stress tests of
+our own method, not competitors.
+
+Every number the results discuss at the reference cell is one of these cells, so the text never
+quotes a value the reader cannot find. The labels use the paper's macros (``\scen``)."""
+
+
+def _conditions_table(summary: pd.DataFrame) -> str:
+    """F (mean, half the 95 % interval) and D per condition, best of each column underlined."""
+
+    def stats(where: tuple[str, str] | None) -> tuple[float, float, float] | None:
+        subset = (summary[(summary.group == where[0]) & (summary.case == where[1])]
+                  if where else summary.iloc[:0])
+        if subset.empty:
+            return None
+        f = with_ci(subset.assign(cell=0), ["cell"], "near_fraction", bounds=(0.0, 1.0)).iloc[0]
+        return (round(f["mean"], 2), round((f["hi"] - f["lo"]) / 2, 2),
+                round(subset["final_true_distance_mean"].mean(), 1))
+
+    table = [None if row is None else (row, [stats(row[1]), stats(row[2])])
+             for row in CONDITION_ROWS]
+    ranked = [cells for entry in table if entry and entry[0][3] for cells in [entry[1]]]
+    # Compared on the printed value, so a tie on the page is underlined twice, never once.
+    best = [(max(c[k][0] for c in ranked if c[k]), min(c[k][2] for c in ranked if c[k]))
+            for k in (0, 1)]
+
+    def cells(row: tuple, k: int, value: tuple[float, float, float] | None) -> list[str]:
+        if value is None:
+            return ["--", "--"]
+        mean, half, distance = value
+        mark = lambda text, hit: f"\\underline{{{text}}}" if row[3] and hit else text
+        return [mark(f"{mean:.2f}", mean == best[k][0]) + f"\\,{{\\scriptsize$\\pm${half:.2f}}}",
+                mark(f"{distance:.1f}", distance == best[k][1])]
+
+    rows = ["\\midrule" if entry is None else
+            " & ".join([entry[0][0], *cells(entry[0], 0, entry[1][0]),
+                        *cells(entry[0], 1, entry[1][1])]) + " \\\\"
+            for entry in table]
+    return "\n".join([
+        "\\begin{table}[t]", "\\centering",
+        "\\caption{Conditions at $(N^\\star, r^\\star)$: $F$ ($\\pm$ half the 95\\% interval) "
+        "and $D$, goal still (\\scen{1}) or drifting (\\scen{2}); the best of each column is "
+        "underlined. $^\\dagger$Frozen weights; in \\scen{2} the goal drifts from the first step.}",
+        "\\label{tab:conditions}", "\\footnotesize", "\\setlength{\\tabcolsep}{4pt}",
+        "\\begin{tabular}{@{}lrrrr@{}}", "\\toprule",
+        " & \\multicolumn{2}{c}{\\scen{1}} & \\multicolumn{2}{c}{\\scen{2}} \\\\",
+        "\\cmidrule(lr){2-3}\\cmidrule(l){4-5}",
+        "condition & $F$ & $D$ & $F$ & $D$ \\\\", "\\midrule",
+        *rows, "\\bottomrule", "\\end{tabular}", "\\end{table}", ""])
+
+
+REACH_SCENARIOS = (("radius_sweep", "radius_sweep_large"), ("moving_goal", "moving_goal_large"),
+                   ("obstacles", "obstacles_large"))
+"""S1, S2, S3 in the paper's order: still goal, drifting goal, walls."""
+
+
+def _reach_scenarios_table(summary: pd.DataFrame) -> str:
+    """F by radius (rows) and swarm size (columns), one block of columns per scenario."""
+    sizes = sorted(summary[summary.group.isin(REACH_SCENARIOS[0])]["agents"].unique())
+    blocks = [with_ci(summary[summary.group.isin(groups)], ["communication_radius", "agents"],
+                      "near_fraction").set_index(["communication_radius", "agents"])["mean"]
+              for groups in REACH_SCENARIOS]
+    radii = sorted({r for block in blocks for r, _ in block.index})
+    # Best of each column underlined, compared on the printed value so ties are all marked.
+    best = [{n: max(round(v, 2) for (_, m), v in block.items() if m == n) for n in sizes}
+            for block in blocks]
+
+    def cell(k, r, n):
+        if (r, n) not in blocks[k].index:
+            return "--"
+        value = round(blocks[k][(r, n)], 2)
+        text = f"{value:.2f}"
+        return f"\\underline{{{text}}}" if value == best[k][n] else text
+
+    rows = [" & ".join([f"{r:.0f}", *(cell(k, r, n) for k in range(len(blocks))
+                                      for n in sizes)]) + " \\\\"
+            for r in radii]
+    width = len(sizes)
+    spans = " & ".join(f"\\multicolumn{{{width}}}{{c}}{{\\scen{{{k + 1}}}}}"
+                       for k in range(len(blocks)))
+    rules = "".join(f"\\cmidrule(lr){{{2 + k * width}-{1 + (k + 1) * width}}}"
+                    for k in range(len(blocks)))
+    return "\n".join([
+        "\\begin{table}[t]", "\\centering",
+        "\\caption{Near-goal fraction $F$ by communication radius $r$ (rows) and swarm size $N$ "
+        "(columns) in each scenario, as means over seeds; the best of each column is "
+        "underlined, -- where not run.}",
+        "\\label{tab:reach}", "\\footnotesize", "\\setlength{\\tabcolsep}{2.6pt}",
+        f"\\begin{{tabular}}{{@{{}}r{'r' * width * len(blocks)}@{{}}}}", "\\toprule",
+        f" & {spans} \\\\", rules,
+        "$r$ & " + " & ".join(f"{n:d}" for _ in blocks for n in sizes) + " \\\\", "\\midrule",
+        *rows, "\\bottomrule", "\\end{tabular}", "\\end{table}", ""])
 
 
 REGIME_PHASES = (("ctde_train", "train"), ("ctde_deploy_static", "frozen"),
@@ -420,6 +530,8 @@ def main() -> None:
                                   ["case", "near_fraction", "lo", "hi", "count"],
                                   ABLATION_LABELS) + "\n")
         if have("ablations_moving"):
+            write_tex(out, "tab4-conditions.tex", _conditions_table(summary))
+            write_tex(out, "tab5-reach-scenarios.tex", _reach_scenarios_table(summary))
             write_tex(out, "tab2-ablations.tex", latex_table(
                 _ablation_table(summary),
                 "One change at a time against the reference cell (300 agents, radius 15, five "
@@ -517,6 +629,20 @@ def main() -> None:
                        "cluster; grey dots are agents whose greedy action is STAY and the star is the goal.",
                        wide=False)
             lines.append("\n" + table(qclusters.summary(run_dir)) + "\n")
+    references = sorted(summary[(summary.group == "ablations")
+                                & (summary.case == "reference")]["dir"])
+    if references and all((Path(d) / "q_tables.npz").exists() for d in references):
+        add_figure(lines, qclusters.meso_figure(references, out / "A7-meso-structure.png"),
+                   "Meso-level structure at convergence (last checkpoint), reference cell, still "
+                   "goal. (a) Each agent's recovery heading -- its greedy move when it does not "
+                   "sense the goal -- around the goal (first seed); dashed: the goal-sensing "
+                   "radius. (b) Where the agents of each heading sit around the goal, pooled "
+                   "over seeds.",
+                   wide=False, appendix=True)
+        scores = [qclusters.alignment(d) for d in references]
+        lines.append("\n" + table(pd.DataFrame(
+            scores, columns=["alignment", "shuffled", "p"]).assign(
+                seed=[Path(d).name for d in references])) + "\n")
 
     # -- appendix ----------------------------------------------------------------------------------
     if have("radius_sweep"):
@@ -538,6 +664,28 @@ def main() -> None:
                 "at three radii, same key as above. Even at $r = 30$, a radius a third of "
                 "the arena wide, a fifth of the swarm never gets round the walls.",
                 wide=False, appendix=True)
+            add_figure(lines, figures.reach_compact(
+                summary, out / "A4-reach-compact.png",
+                panels={"open arena": ("radius_sweep", "radius_sweep_large"),
+                        "three walls": ("obstacles", "obstacles_large")},
+                control_groups=("radius_sweep_random",) if have("radius_sweep_random") else ()),
+                "Compact alternative to the two scaling figures: near-goal fraction over the "
+                "final 200 steps against the neighbours each agent measured, without walls (a) "
+                "and with them (b). Each point is one communication radius; bands are 95 % "
+                "Student-t intervals over seeds; the grey band is the random policy.",
+                wide=False, appendix=True)
+
+    if have("ablations_moving"):
+        add_figure(lines, figures.adaptivity_compact(
+            load_curves(root, ["ablations_moving"]), out / "A5-adaptivity-compact.png",
+            # Named by what reaches the learner: its state, and which reward.
+            cases={"reference": "collective reward", "obs_position": "self-localized",
+                   "shared_table": "shared Q-table", "reward_local": "local reward"},
+            drift_at=1000),
+            "Compact alternative to the adaptivity figure: near-goal fraction over a run whose "
+            "goal starts drifting at step 1000, 300 agents at radius 15. Bands are 95 % "
+            "intervals over seeds.", wide=False, appendix=True)
+
 
     if have("ablations"):
         section(lines, "Appendix: every ablation, still goal",
