@@ -242,8 +242,8 @@ CONDITION_ROWS = (
     (r"\quad drift $4v$", None, ("ablations_moving", "drift_020"), False),
     None,
     ("local reward", ("ablations", "reward_local"), ("ablations_moving", "reward_local"), True),
-    ("self-localized collective", ("ablations", "obs_position"),
-     ("ablations_moving", "obs_position"), True),
+    ("self-localized local reward", ("ablations", "dtde_position_local"),
+     ("ablations_moving", "dtde_position_local"), True),
     ("shared Q-table", ("ablations", "shared_table"), ("ablations_moving", "shared_table"), True),
     (r"\quad frozen$^\dagger$", ("ctde_deploy_static", "shared_table"),
      ("ctde_deploy_moving", "shared_table"), True),
@@ -679,7 +679,7 @@ def main() -> None:
         add_figure(lines, figures.adaptivity_compact(
             load_curves(root, ["ablations_moving"]), out / "A5-adaptivity-compact.png",
             # Named by what reaches the learner: its state, and which reward.
-            cases={"reference": "collective reward", "obs_position": "self-localized",
+            cases={"reference": "collective reward", "dtde_position_local": "self-localized local",
                    "shared_table": "shared Q-table", "reward_local": "local reward"},
             drift_at=1000),
             "Compact alternative to the adaptivity figure: near-goal fraction over a run whose "
