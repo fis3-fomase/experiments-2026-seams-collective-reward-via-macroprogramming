@@ -80,6 +80,13 @@ SHORT_LABELS = {
 """Legend- and axis-length names. The long strings above do not fit a 3.5 in column, and the
 sentence they were carrying belongs in the caption anyway."""
 
+REFERENCE_SEED = 42
+"""The seed whose single runs the arena and Q-table figures show."""
+RADIUS_SWEEP_AGENTS = 150
+"""Swarm size of the obstacle-free arena figures and of the Q-table run."""
+OBSTACLE_AGENTS = 300
+"""Swarm size of the obstacle arena figures."""
+QTABLE_RADIUS = 15.0
 ARENA_RADII = (5.0, 8.0, 10.0, 15.0)
 OBSTACLE_ARENA_RADII = (10.0, 15.0, 20.0, 30.0)
 ARENA_RADII_COMPACT = (5.0, 10.0, 15.0)
@@ -124,7 +131,11 @@ def short(case: str) -> str:
 
 
 def arena_runs(
-    summary: pd.DataFrame, group: str, agents: int, radii: tuple[float, ...], seed: int = 42
+    summary: pd.DataFrame,
+    group: str,
+    agents: int,
+    radii: tuple[float, ...],
+    seed: int = REFERENCE_SEED,
 ) -> list[tuple[str, Path]]:
     """One run per radius, all from the same seed.
 
@@ -331,7 +342,10 @@ def _conditions_table(summary: pd.DataFrame) -> str:
         if value is None:
             return ["--", "--"]
         mean, half, distance = value
-        mark = lambda text, hit: f"\\underline{{{text}}}" if row[3] and hit else text
+
+        def mark(text: str, hit: bool) -> str:
+            return f"\\underline{{{text}}}" if row[3] and hit else text
+
         return [
             mark(f"{mean:.2f}", mean == best[k][0]) + f"\\,{{\\scriptsize$\\pm${half:.2f}}}",
             mark(f"{distance:.1f}", distance == best[k][1]),
@@ -351,9 +365,12 @@ def _conditions_table(summary: pd.DataFrame) -> str:
             "\\begin{table}[t]",
             "\\centering",
             (
-                "\\caption{Conditions at $(N^\\star, r^\\star)$: $F$ ($\\pm$ half the 95\\% interval) "
-                "and $D$, goal still (\\scen{1}) or drifting (\\scen{2}); the best of each column is "
-                "underlined. $^\\dagger$Frozen weights; in \\scen{2} the goal drifts from the first step.}"
+                "\\caption{Conditions at $(N^\\star, r^\\star)$: $F$ ($\\pm$ half the 95\\% "
+                "interval) "
+                "and $D$, goal still (\\scen{1}) or drifting (\\scen{2}); the best of each column "
+                "is "
+                "underlined. $^\\dagger$Frozen weights; in \\scen{2} the goal drifts from the "
+                "first step.}"
             ),
             "\\label{tab:conditions}",
             "\\footnotesize",
@@ -397,7 +414,7 @@ def _reach_scenarios_table(summary: pd.DataFrame) -> str:
         for block in blocks
     ]
 
-    def cell(k, r, n):
+    def cell(k: int, r: float, n: int) -> str:
         if (r, n) not in blocks[k].index:
             return "--"
         value = round(blocks[k][(r, n)], 2)
@@ -421,7 +438,8 @@ def _reach_scenarios_table(summary: pd.DataFrame) -> str:
             "\\begin{table}[t]",
             "\\centering",
             (
-                "\\caption{Near-goal fraction $F$ by communication radius $r$ (rows) and swarm size $N$ "
+                "\\caption{Near-goal fraction $F$ by communication radius $r$ (rows) and swarm "
+                "size $N$ "
                 "(columns) in each scenario, as means over seeds; the best of each column is "
                 "underlined, -- where not run.}"
             ),
@@ -510,7 +528,10 @@ def main() -> None:
     summary.to_csv(out / "summary.csv", index=False)
     groups = set(summary["group"])
     reference = summary[(summary.group == "ablations") & (summary.case == "reference")]
-    have = lambda *names: all(name in groups for name in names)
+
+    def have(*names: str) -> bool:
+        return all(name in groups for name in names)
+
     lines: list[str] = [
         f"# Campaign report: `{root}`\n",
         (
@@ -563,7 +584,8 @@ def main() -> None:
         add_figure(
             lines,
             figures.arena_panels(
-                arena_runs(summary, "radius_sweep", 150, ARENA_RADII), out / "1-arena.png"
+                arena_runs(summary, "radius_sweep", RADIUS_SWEEP_AGENTS, ARENA_RADII),
+                out / "1-arena.png",
             ),
             "Where a 150-agent swarm ends up, at four communication radii either side of the "
             "threshold, same seed in every panel. At $r = 5$ the field reaches 6 % of the swarm "
@@ -592,7 +614,8 @@ def main() -> None:
             "tab1-reach.tex",
             latex_table(
                 _reach_table(summary, static),
-                "Fraction of the swarm near the goal after 2000 steps, as mean $\\pm$ half the 95\\% "
+                "Fraction of the swarm near the goal after 2000 steps, as mean $\\pm$ half the "
+                "95\\% "
                 "Student-t interval over seeds. The collective reward does not exist below the "
                 "percolation threshold of the communication graph.",
                 "tab:reach",
@@ -678,7 +701,8 @@ def main() -> None:
         add_figure(
             lines,
             figures.arena_panels(
-                arena_runs(summary, "obstacles", 300, OBSTACLE_ARENA_RADII), out / "3-arena.png"
+                arena_runs(summary, "obstacles", OBSTACLE_AGENTS, OBSTACLE_ARENA_RADII),
+                out / "3-arena.png",
             ),
             "The same four squares with three walls in the arena, 300 agents, same seed in every "
             "panel. Grey rectangles are the walls, which block radio as well as bodies, so an "
@@ -830,11 +854,15 @@ def main() -> None:
             "tab3-regimes.tex",
             latex_table(
                 _regime_table(summary),
-                "Training regimes at the reference cell (300 agents, radius 15). $f$ is the fraction "
+                "Training regimes at the reference cell (300 agents, radius 15). $f$ is the "
+                "fraction "
                 "of the swarm near the goal over the final 200 steps, $d$ the mean ground-truth "
-                "distance; \\emph{train} is learning online, \\emph{frozen} is the resulting weights "
-                "deployed without learning in the world they trained in, and \\emph{drift} the same "
-                "weights with a goal that moves. Both columns are needed: every graph network reaches "
+                "distance; \\emph{train} is learning online, \\emph{frozen} is the resulting "
+                "weights "
+                "deployed without learning in the world they trained in, and \\emph{drift} the "
+                "same "
+                "weights with a goal that moves. Both columns are needed: every graph network "
+                "reaches "
                 "$f = 0$, and only $d$ separates them.",
                 "tab:regimes",
                 wide=True,
@@ -860,9 +888,9 @@ def main() -> None:
     # -- 6. Q-tables ------------------------------------------------------------------------------
     reference_run = summary[
         (summary.group == "radius_sweep")
-        & (summary.agents == 150)
-        & (summary.communication_radius == 15)
-        & (summary.seed == 42)
+        & (summary.agents == RADIUS_SWEEP_AGENTS)
+        & (summary.communication_radius == QTABLE_RADIUS)
+        & (summary.seed == REFERENCE_SEED)
     ]
     if not reference_run.empty:
         run_dir = Path(reference_run.iloc[0]["dir"])
@@ -882,7 +910,8 @@ def main() -> None:
                 "three-way clustering, over the run. (b) The same tables projected on their "
                 "first two principal components, coloured by cluster. (c) Each agent's "
                 "greedy heading drawn at its position in the arena, coloured by the same "
-                "cluster; grey dots are agents whose greedy action is STAY and the star is the goal.",
+                "cluster; grey dots are agents whose greedy action is STAY and the star is the "
+                "goal.",
                 wide=False,
             )
             lines.append("\n" + table(qclusters.summary(run_dir)) + "\n")
@@ -924,11 +953,12 @@ def main() -> None:
         add_figure(
             lines,
             figures.arena_panels(
-                arena_runs(summary, "radius_sweep", 150, ARENA_RADII_COMPACT),
+                arena_runs(summary, "radius_sweep", RADIUS_SWEEP_AGENTS, ARENA_RADII_COMPACT),
                 out / "A2-arena-compact.png",
                 columns=3,
             ),
-            "Compact alternative to the four-panel arena: a 150-agent swarm at three radii. At $r = 5$ the "
+            "Compact alternative to the four-panel arena: a 150-agent swarm at three radii. At $r "
+            "= 5$ the "
             "field reaches 6 % of the swarm and nobody moves; at $r = 10$ most of it arrives; "
             "at $r = 15$ all of it does.",
             wide=False,
@@ -938,12 +968,13 @@ def main() -> None:
             add_figure(
                 lines,
                 figures.arena_panels(
-                    arena_runs(summary, "obstacles", 300, OBSTACLE_ARENA_RADII_COMPACT),
+                    arena_runs(summary, "obstacles", OBSTACLE_AGENTS, OBSTACLE_ARENA_RADII_COMPACT),
                     out / "A3-arena-obstacles-compact.png",
                     columns=3,
                     key=False,
                 ),
-                "Compact alternative to the four-panel obstacle arena: 300 agents in the S-corridor "
+                "Compact alternative to the four-panel obstacle arena: 300 agents in the "
+                "S-corridor "
                 "at three radii, same key as above. Even at $r = 30$, a radius a third of "
                 "the arena wide, a fifth of the swarm never gets round the walls.",
                 wide=False,

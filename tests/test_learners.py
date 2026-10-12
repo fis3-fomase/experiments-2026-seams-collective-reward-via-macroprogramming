@@ -118,7 +118,7 @@ def test_round_robin_pool_gives_every_learner_the_same_number_of_updates():
     config = _config("random")
     learners = {i: make_learner(i, FEATURES, config, seed=0) for i in range(8)}
     pool = RoundRobinPool(learners, update_every=4)
-    counts = {agent_id: 0 for agent_id in learners}
+    counts = dict.fromkeys(learners, 0)
     for step in range(40):
         for agent_id in pool.scheduled_at(step):
             counts[agent_id] += 1

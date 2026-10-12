@@ -97,7 +97,7 @@ def run_one(spec: RunSpec) -> dict:
             return row | {"status": "ok", "resumed": 1}
         summary = run_experiment(config, spec.out_dir)
         row |= {"status": "ok"} | {k: v for k, v in summary.items() if k in MANIFEST_FIELDS}
-    except Exception as error:  # noqa: BLE001 - one bad cell must not kill the campaign
+    except Exception as error:  # one bad cell must not kill the campaign
         row |= {"status": "failed", "error": f"{type(error).__name__}: {error}"}
         traceback.print_exc()
     return row

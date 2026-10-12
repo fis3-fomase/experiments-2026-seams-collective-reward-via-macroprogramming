@@ -47,7 +47,7 @@ class AgentLearner(ABC):
     def update(self, *, collect_metrics: bool = False) -> dict[str, float]:
         """Perform an online learning update. Returns ``{}`` while still warming up."""
 
-    def exploration_step(self) -> None:
+    def exploration_step(self) -> None:  # noqa: B027 -- optional hook, a no-op by default
         """Advance the exploration schedule. Called once per simulation step, never per update."""
 
     def state_dict(self) -> dict[str, Any]:

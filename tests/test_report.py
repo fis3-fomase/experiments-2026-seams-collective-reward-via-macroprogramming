@@ -26,7 +26,7 @@ def _drifting_run(tmp_path, errors: list[float], drift_at: int = 3):
 
 
 def test_recovery_time_is_measured_from_the_pre_drift_band(tmp_path):
-    """The goal moves, the error spikes, the swarm catches up -- that last part is the measurement."""
+    """The goal moves, the error spikes, the swarm catches up: that last part is the measurement."""
     frame, record = _drifting_run(tmp_path, [10, 10, 10, 30, 25, 11, 10, 10])
     result = _adaptivity(frame, record)
     assert result["pre_drift_distance"] == pytest.approx(10.0)

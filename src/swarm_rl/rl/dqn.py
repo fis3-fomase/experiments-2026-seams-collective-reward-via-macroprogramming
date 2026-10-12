@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -135,6 +135,6 @@ class DQNLearner(AgentLearner):
     def state_dict(self) -> dict[str, Any]:
         return {"q": self.q_actor.state_dict(), "updates": self._updates}
 
-    def load_state_dict(self, state) -> None:
+    def load_state_dict(self, state: Mapping[str, Any]) -> None:
         self.q_actor.load_state_dict(state["q"])
         self._updates = int(state.get("updates", 0))

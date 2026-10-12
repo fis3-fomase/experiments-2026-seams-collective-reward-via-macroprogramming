@@ -14,6 +14,7 @@ for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ.setdefault(_var, "1")
 
 import argparse
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -57,6 +58,8 @@ def build_config(args: argparse.Namespace) -> Config:
 
 def main() -> None:
     args = parse_args()
+    logging.basicConfig(format="%(message)s")
+    logging.getLogger("swarm_rl").setLevel(logging.INFO)
     config = build_config(args)
 
     stamp = datetime.now(tz=UTC).strftime("%Y%m%d-%H%M%S")

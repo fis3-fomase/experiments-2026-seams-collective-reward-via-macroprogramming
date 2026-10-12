@@ -23,7 +23,14 @@ class RandomLearner(AgentLearner):
         action = self._rng.uniform(-1.0, 1.0, size=2).astype(np.float32)
         return ActionSample(env=action, raw=action)
 
-    def observe_transition(self, observation, action, reward, next_observation, terminated) -> None:
+    def observe_transition(
+        self,
+        observation: np.ndarray,
+        action: ActionSample,
+        reward: float,
+        next_observation: np.ndarray,
+        terminated: bool,
+    ) -> None:
         return None
 
     def update(self, *, collect_metrics: bool = False) -> dict[str, float]:

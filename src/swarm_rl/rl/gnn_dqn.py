@@ -65,8 +65,11 @@ class GraphQNet(nn.Module):
     def forward(
         self, obs: torch.Tensor, weights: torch.Tensor, positions: torch.Tensor
     ) -> torch.Tensor:
-        """``obs`` (B, n, d), ``weights`` (B, n, n) row-normalised adjacency, ``positions`` (B, n, 2)
-        already scaled by the communication radius. Returns (B, n, n_actions)."""
+        """Q values of every agent in every graph of the batch.
+
+        ``obs`` is (B, n, d), ``weights`` the (B, n, n) row-normalised adjacency and ``positions``
+        (B, n, 2), already scaled by the communication radius. Returns (B, n, n_actions).
+        """
         h = torch.relu(self.encode(obs))
         for gate, mix in zip(self.gate, self.mix, strict=True):
             neighbour_mean = weights @ h
@@ -101,7 +104,7 @@ class GraphDQNPool:
         self.radius = float(model.config.simulation.communication_radius)
         torch.manual_seed(model.config.seed)
 
-        # `hidden` doubles as the depth: each entry is one message-passing layer, and a layer is one hop
+        # `hidden` doubles as the depth: each entry is one message-passing layer (one hop)
         hidden = int(config.hidden[0]) if config.hidden else DEFAULT_HIDDEN
         layers = max(1, len(config.hidden) or DEFAULT_LAYERS)
         self.net = GraphQNet(model.obs_dim, hidden, layers)
@@ -203,7 +206,9 @@ class GraphDQNPool:
         return max(MIN_GRAPHS_PER_BATCH, min(self.config.batch_size, bounded))
 
     def _loss(self, batch: Sequence[dict[str, np.ndarray]]) -> torch.Tensor:
-        stack = lambda key: torch.from_numpy(np.stack([entry[key] for entry in batch]))
+        def stack(key: str) -> torch.Tensor:
+            return torch.from_numpy(np.stack([entry[key] for entry in batch]))
+
         obs, next_obs = stack("obs"), stack("next_obs")
         actions, rewards = stack("actions"), stack("rewards")
         weights = torch.stack([self._weights(entry["adjacency"]) for entry in batch])

@@ -21,6 +21,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 
 COL_W, FULL_W = 3.5, 7.16
 """IEEEtran two-column geometry in inches: one column, and the full text width."""
@@ -163,7 +165,7 @@ def use_report_style() -> None:
     )
 
 
-def save(figure, path: Path) -> Path:
+def save(figure: Figure, path: Path) -> Path:
     """Write the vector PDF the paper includes and the PNG the markdown report previews."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -173,7 +175,7 @@ def save(figure, path: Path) -> Path:
     return path
 
 
-def strip(axis, left: bool = True) -> None:
+def strip(axis: Axes, left: bool = True) -> None:
     """Hairline chrome: keep the axes recessive so the data carries the figure."""
     for side in ("top", "right"):
         axis.spines[side].set_visible(False)
@@ -183,6 +185,6 @@ def strip(axis, left: bool = True) -> None:
         axis.spines["left"].set_visible(False)
 
 
-def panel(axis, tag: str) -> None:
+def panel(axis: Axes, tag: str) -> None:
     """A panel tag. The caption says what the panel means; the figure only has to index it."""
     axis.set_title(tag, loc="left", fontsize=9, color=INK)

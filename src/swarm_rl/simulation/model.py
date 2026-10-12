@@ -1,6 +1,6 @@
 """Mesa simulation model orchestrating physical motion, Phyelds field rounds, and RL updates.
 
-One simulation step co-evolves the physical swarm, the distributed field, and online learner updates.
+One simulation step co-evolves the physical swarm, the distributed field and the online learners.
 """
 
 from __future__ import annotations
@@ -298,8 +298,10 @@ class SwarmModel(Model):
             self.q_snapshots.append(
                 {
                     "step": self.steps,
-                    "tables": np.stack([l.q_table for l in learners]).astype(np.float32),
-                    "visits": np.stack([l.visits for l in learners]),
+                    "tables": np.stack([learner.q_table for learner in learners]).astype(
+                        np.float32
+                    ),
+                    "visits": np.stack([learner.visits for learner in learners]),
                 }
             )
 

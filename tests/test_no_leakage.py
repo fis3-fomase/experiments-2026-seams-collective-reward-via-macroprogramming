@@ -182,7 +182,7 @@ def test_local_goal_reward_drops_the_collective_term():
     unreached = FieldOutput(distance=float("inf"), delta=0.0, is_source=False)
 
     assert reward_fn(sensing) == 0.0
-    # The collective signal is *there* and says these two are very different; this reward ignores it.
+    # The collective signal is *there* and says these two differ a lot; this reward ignores it.
     assert reward_fn(improving) == reward_fn(worsening) == reward_fn(unreached) == -1.0
 
 

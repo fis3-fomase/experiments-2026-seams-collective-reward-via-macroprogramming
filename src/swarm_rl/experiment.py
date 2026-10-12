@@ -8,6 +8,7 @@ shape whoever produced it.
 from __future__ import annotations
 
 import json
+import logging
 import time
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,9 @@ from swarm_rl.provenance import collect as collect_provenance
 from swarm_rl.simulation import SwarmModel
 
 ARTEFACTS = ("metrics.csv", "config.json")
+MILLISECONDS_PER_SECOND = 1000
+
+logger = logging.getLogger(__name__)
 
 
 def is_complete(out_dir: str | Path, steps: int | None = None) -> bool:
@@ -47,14 +51,16 @@ def run_experiment(
         if progress_every and (step % progress_every == 0 or step == total):
             metrics = model.last_metrics
             elapsed = time.perf_counter() - started
-            print(
-                f"step {step:>5}/{total} "
-                f"| true dist {metrics['true_distance_mean']:7.2f} "
-                f"| field {metrics['field_estimate_mean']:7.2f} "
-                f"| at goal {metrics['agents_in_goal_region']:4.0f} "
-                f"| reward {metrics.get('reward_mean', float('nan')):+.4f} "
-                f"| {1000 * elapsed / step:5.1f} ms/step",
-                flush=True,
+            logger.info(
+                "step %5d/%d | true dist %7.2f | field %7.2f | at goal %4.0f "
+                "| reward %+.4f | %5.1f ms/step",
+                step,
+                total,
+                metrics["true_distance_mean"],
+                metrics["field_estimate_mean"],
+                metrics["agents_in_goal_region"],
+                metrics.get("reward_mean", float("nan")),
+                MILLISECONDS_PER_SECOND * elapsed / step,
             )
     elapsed = time.perf_counter() - started
 
@@ -71,7 +77,7 @@ def run_experiment(
 
     return {
         "seconds": elapsed,
-        "ms_per_step": 1000 * elapsed / max(1, total),
+        "ms_per_step": MILLISECONDS_PER_SECOND * elapsed / total,
         **{key: float(value) for key, value in model.last_metrics.items()},
     }
 

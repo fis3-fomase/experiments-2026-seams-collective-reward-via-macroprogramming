@@ -13,6 +13,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.lines import Line2D
 from matplotlib.patches import Circle, Rectangle
@@ -56,7 +57,11 @@ def _radius_style(radius: float) -> tuple[str, str, float, float]:
 
 
 def _band(
-    axis, frame: pd.DataFrame, metric: str, colour: str, bounds: tuple[float, float] | None = None
+    axis: Axes,
+    frame: pd.DataFrame,
+    metric: str,
+    colour: str,
+    bounds: tuple[float, float] | None = None,
 ) -> pd.Series:
     """Draw the 95 %% interval over seeds at every step, and return the mean to plot on top.
 
@@ -73,7 +78,7 @@ def _band(
 # -- 1. scaling ----------------------------------------------------------------------------------
 
 
-def _reach_lines(axis, data: pd.DataFrame, control: pd.DataFrame, x: str) -> None:
+def _reach_lines(axis: Axes, data: pd.DataFrame, control: pd.DataFrame, x: str) -> None:
     """Near-goal fraction against ``x``, one line per swarm size, over the random band."""
     if not control.empty:
         level = control["near_fraction"]
@@ -646,7 +651,14 @@ def regime_curves(
         3, 1, figsize=(COL_W, 1.3 * 3 + 0.55), sharex=True, constrained_layout=True
     )
 
-    def draw(axis, group, case, metric, index, dash=None):
+    def draw(
+        axis: Axes,
+        group: str,
+        case: str,
+        metric: str,
+        index: int,
+        dash: object = None,
+    ) -> pd.Series | None:
         facet = curves[(curves["group"] == group) & (curves["case"] == case)]
         if facet.empty:
             return None

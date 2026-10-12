@@ -51,7 +51,7 @@ class Environment:
         return np.clip(position, [0.0, 0.0], [self.width, self.height])
 
     def drift_goal(self, velocity: np.ndarray) -> np.ndarray:
-        """Move the goal by one step, bouncing off the walls. Returns the (possibly flipped) velocity."""
+        """Move the goal one step, bouncing off the walls; returns the possibly flipped velocity."""
         target = self.goal + velocity * self.dt
         outside = (target < 0.0) | (target > np.array([self.width, self.height]))
         velocity = np.where(outside, -velocity, velocity)
@@ -73,7 +73,7 @@ class Environment:
         return bool(self.clearance(position) <= self.obstacle_sensing_radius)
 
     def occluded_links(self, positions: np.ndarray) -> np.ndarray:
-        """(n, n) mask of links whose straight line crosses an obstacle. Radio does not pass walls."""
+        """(n, n) mask of links whose straight line crosses an obstacle; radio stops at walls."""
         n = len(positions)
         if self.obstacles.size == 0 or n == 0:
             return np.zeros((n, n), dtype=bool)

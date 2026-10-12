@@ -38,3 +38,19 @@ filterwarnings = ["ignore::DeprecationWarning"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "N", "B", "UP", "SIM", "C4", "NPY", "PT", "RUF",
+    "T20",      # no stray print in library code
+    "PLR2004",  # no magic values in comparisons
+    "ANN001",   # annotate every argument
+    "ANN201",   # annotate public return types
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004", "ANN", "PT018", "E731"]
+"scripts/**" = ["T20", "PT018"]  # entry points report on stdout and sanity-check with assert
+# Thread variables must be set before torch is imported (see swarm_rl/rl/_torch_env.py).
+"scripts/{run,campaign}.py" = ["E402"]
+"src/swarm_rl/viz/app.py" = ["N802"]  # Solara components are PascalCase by convention

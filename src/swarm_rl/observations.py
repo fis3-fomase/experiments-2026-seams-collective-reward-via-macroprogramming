@@ -63,7 +63,10 @@ class LocalView:
     neighbour_velocities: np.ndarray
     """(k, 2) neighbour velocities, scaled like our own."""
     position: np.ndarray = dataclass_field(default_factory=lambda: np.zeros(2))
-    """Own position, in world units. Self-localisation; only read when ``include_position`` is on."""
+    """Own position, in world units.
+
+    Self-localisation; only read when ``include_position`` is on.
+    """
 
 
 def build_observation(

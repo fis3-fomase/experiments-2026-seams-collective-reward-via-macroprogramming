@@ -67,10 +67,13 @@ def cluster_at(tables: np.ndarray, n_clusters: int = MAX_CLUSTERS) -> tuple[np.n
     return labels, _silhouette(squareform(distances), labels)
 
 
+MIN_CLUSTERS_FOR_SILHOUETTE = 2
+
+
 def _silhouette(distances: np.ndarray, labels: np.ndarray) -> float:
     """Mean silhouette width. Ten lines of numpy instead of a scikit-learn dependency."""
     unique = np.unique(labels)
-    if unique.size < 2:
+    if unique.size < MIN_CLUSTERS_FOR_SILHOUETTE:
         return float("nan")
     scores = np.zeros(len(labels))
     for index in range(len(labels)):

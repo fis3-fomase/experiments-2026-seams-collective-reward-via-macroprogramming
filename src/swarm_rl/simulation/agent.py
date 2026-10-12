@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import numpy as np
-from mesa.experimental.continuous_space import ContinuousSpaceAgent
+from mesa.experimental.continuous_space import ContinuousSpace, ContinuousSpaceAgent
 
 from swarm_rl.fields.gradient import FieldOutput
 from swarm_rl.rl.base import ActionSample, AgentLearner
@@ -17,7 +17,13 @@ if TYPE_CHECKING:  # pragma: no cover
 class SwarmAgent(ContinuousSpaceAgent):
     """One swarm member - with a body in continuous space and its own independent learner."""
 
-    def __init__(self, model: SwarmModel, space, position: np.ndarray, learner: AgentLearner):
+    def __init__(
+        self,
+        model: SwarmModel,
+        space: ContinuousSpace,
+        position: np.ndarray,
+        learner: AgentLearner,
+    ) -> None:
         super().__init__(space, model)
         self.position = np.asarray(position, dtype=np.float64)
         self.velocity = np.zeros(2, dtype=np.float64)

@@ -34,7 +34,7 @@ def _scenarios() -> list[str]:
     for path in sorted(CONFIGS.glob("*.yaml")):
         try:
             Config.from_yaml(path)
-        except Exception:  # noqa: BLE001, S112 - whatever will not load is simply not a scenario
+        except Exception:  # whatever will not load is simply not a scenario
             continue
         usable.append(path.stem)
     return usable
@@ -113,7 +113,7 @@ class DashboardModel(SwarmModel):
 
 
 @solara.component
-def SwarmSpace(model: SwarmModel):
+def SwarmSpace(model: SwarmModel) -> None:
     """Positions coloured by the distributed distance estimate, with sources circled."""
     # Subscribing to Mesa's redraw counter is what makes a custom component follow the
     # simulation; without it the panel renders once and then silently freezes at step 0.
@@ -242,7 +242,7 @@ PANELS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
 
 
 @solara.component
-def FieldMetrics(model: SwarmModel):
+def FieldMetrics(model: SwarmModel) -> None:
     """The three metric traces in one figure, so they stay aligned with each other.
 
     Three separate plot components would each land in their own grid cell, which is what leaves
@@ -272,7 +272,7 @@ MAX_Q_ROWS = 16
 
 
 @solara.component
-def MeanQTable(model: SwarmModel):
+def MeanQTable(model: SwarmModel) -> None:
     """The swarm's Q table, averaged over the independent learners (tabular runs only)."""
     update_counter.get()
 
@@ -326,7 +326,7 @@ def MeanQTable(model: SwarmModel):
 
 
 @solara.component
-def LearningTrace(model: SwarmModel):
+def LearningTrace(model: SwarmModel) -> None:
     """What the Q values are being moved by: the step size, the noise, and the TD error."""
     update_counter.get()
 

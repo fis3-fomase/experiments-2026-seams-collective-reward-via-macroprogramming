@@ -69,7 +69,7 @@ def load_manifest(root: str | Path) -> pd.DataFrame:
 
 
 def summarise_campaign(root: str | Path, *, refresh: bool = False) -> pd.DataFrame:
-    """One row per run: the metadata plus final-window means. Cached, because it reads 300+ files."""
+    """One row per run: metadata plus final-window means. Cached, because it reads 300+ files."""
     root = Path(root)
     cache = root / "summary.csv"
     if cache.exists() and not refresh:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""The paper's field diagram: a device network, the distance field it computes, the reward it induces.
+"""The paper's field diagram: a device network, the distance field it computes, its reward.
 
     uv run python scripts/diagrams.py            # -> reports/diagrams/fields.{pdf,png}
 
@@ -46,6 +46,10 @@ ENV = Environment(
     obstacles=np.array([WALL]),
     obstacle_sensing_radius=2.5,
 )
+MIN_DEVICE_CLEARANCE = 0.3
+"""Jittered devices closer than this to the wall are dropped, so none sits inside it."""
+PANELS_WITH_LINKS = 2
+"""The network and field panels draw the radio links; the reward panel does not."""
 REWARD_RAMP = LinearSegmentedColormap.from_list("reward", (NEGATIVE, "#eeeeee", POSITIVE))
 
 
@@ -54,7 +58,7 @@ def deployment(seed: int = 3) -> np.ndarray:
     axis = np.linspace(1.5, SIDE - 1.5, 9)
     grid = np.stack(np.meshgrid(axis, axis), axis=-1).reshape(-1, 2)
     points = grid + rng.uniform(-1.0, 1.0, grid.shape)
-    return points[[ENV.clearance(p) > 0.3 for p in points]]
+    return points[[ENV.clearance(p) > MIN_DEVICE_CLEARANCE for p in points]]
 
 
 def links(points: np.ndarray) -> np.ndarray:
@@ -86,7 +90,7 @@ def converged(points: np.ndarray, rounds: int = 60) -> np.ndarray:
 
 
 def probe(points: np.ndarray, distance: np.ndarray, q: np.ndarray) -> float:
-    """d at a virtual device placed at q: one round of Eq. (gradient) against the converged field."""
+    """d at a virtual device at q: one round of Eq. (gradient) against the converged field."""
     if ENV.senses_obstacle(q):
         return float("inf")
     if ENV.senses_goal(q):
@@ -102,8 +106,9 @@ def reward_field(
     """The reward sampled on a regular grid, as if a device stood on every cell.
 
     Per cell: the best reward a unit step can earn, clip(d(q) - d(q + u)), the heading u that
-    earns it (zero where no step pays), and d(q) itself, the potential the reward climbs. ponytail: 16 headings rather than the learners' 4 moves,
-    the figure shows the field's direction, not the action set.
+    earns it (zero where no step pays), and d(q) itself, the potential the reward climbs. It
+    samples 16 headings rather than the learners' 4 moves: the figure shows the field's
+    direction, not the action set.
     """
     angles = np.linspace(0.0, 2.0 * np.pi, 16, endpoint=False)
     headings = np.stack([np.cos(angles), np.sin(angles)], axis=-1)
@@ -146,7 +151,7 @@ def draw(
                 zorder=4,
             )
         )
-        if index < 2:
+        if index < PANELS_WITH_LINKS:
             axis.add_collection(
                 LineCollection(
                     points[edges], colors=AXIS if index == 0 else GRID, linewidths=0.4, zorder=2

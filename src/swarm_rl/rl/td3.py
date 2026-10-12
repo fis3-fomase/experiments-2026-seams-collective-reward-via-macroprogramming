@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -204,12 +204,12 @@ class TD3Learner(AgentLearner):
             "updates": self._updates,
         }
 
-    def load_state_dict(self, state) -> None:
+    def load_state_dict(self, state: Mapping[str, Any]) -> None:
         self.actor.load_state_dict(state["actor"])
         self.critic.load_state_dict(state["critic"])
         self._updates = int(state.get("updates", 0))
 
 
-def _as_float32(value) -> torch.Tensor:
+def _as_float32(value: np.typing.ArrayLike) -> torch.Tensor:
     """numpy defaults to float64 and LazyTensorStorage freezes dtypes on the first add."""
     return torch.as_tensor(np.asarray(value, dtype=np.float32))
