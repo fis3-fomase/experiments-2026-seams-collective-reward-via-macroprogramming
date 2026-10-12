@@ -165,11 +165,15 @@ def use_report_style() -> None:
     )
 
 
+PDF_METADATA = {"CreationDate": None}
+"""No timestamp in the PDF, so a regenerated figure is byte-identical and diffs stay clean."""
+
+
 def save(figure: Figure, path: Path) -> Path:
     """Write the vector PDF the paper includes and the PNG the markdown report previews."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(path.with_suffix(".pdf"))
+    figure.savefig(path.with_suffix(".pdf"), metadata=PDF_METADATA)
     figure.savefig(path)
     plt.close(figure)
     return path
