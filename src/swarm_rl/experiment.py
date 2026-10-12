@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from swarm_rl.config import Config
+from swarm_rl.provenance import collect as collect_provenance
 from swarm_rl.simulation import SwarmModel
 
 ARTEFACTS = ("metrics.csv", "config.json")
@@ -62,6 +63,7 @@ def run_experiment(
     frame.to_csv(out_dir / "metrics.csv")
     frame.to_json(out_dir / "metrics.jsonl", orient="records", lines=True)
     (out_dir / "config.json").write_text(json.dumps(config.model_dump(), indent=2, default=str))
+    (out_dir / "provenance.json").write_text(json.dumps(collect_provenance(config.seed), indent=2))
     _write_snapshots(model, config, out_dir)
     _write_q_tables(model, out_dir)
     if hasattr(model.pool, "save"):  # gnn_dqn: the weights a CTDE deploy run starts from
