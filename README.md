@@ -81,18 +81,18 @@ stack of pieces (`fields/pieces.py`), read bottom-up:
 
 ```python
 @stored("delta")
-@temporal_delta                    # r(t) = d(t-1) - d(t), via `remember`
+@temporal_delta  # r(t) = d(t-1) - d(t), via `remember`
 @exchanged("neighbour_distances")
 @stored("distance")
 @capped(max_estimate)
-@blocked_by("obstacle_detected")   # branch out of the field next to a wall
+@blocked_by("obstacle_detected")  # branch out of the field next to a wall
 def goal_distance() -> float:
     return float(distance_to(bool(sense("goal_detected")), neighbors_distances()))
 ```
 
 Each piece is a plain decorator, so `temporal_delta(blocked_by("obstacle_detected")(f))` is the
-same program. The pieces wrap plain functions, never `@aggregate` ones: Phyelds re-executes an
-`@aggregate` function's source, decorators included, so the stack would be applied twice.
+same program. A field that branches can be an `@aggregate` function, as long as `@aggregate` is
+its innermost decorator (Phyelds >= 7.1.2).
 
 An agent the field never reached gets `-1.0` (`disconnected_value`): disconnection must be the
 worst outcome, or agents learn to scatter. `reward.kind: local_goal` is the ablation without the

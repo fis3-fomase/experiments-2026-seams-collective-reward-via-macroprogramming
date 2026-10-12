@@ -1236,7 +1236,7 @@ wheels = [
 
 [[package]]
 name = "phyelds"
-version = "7.1.1"
+version = "7.1.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ipython" },
@@ -1246,9 +1246,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "wrapt" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/67/66/f2020bfe4c243dba9a9000016dfe664c73f96e521593254967b153a2f04b/phyelds-7.1.1.tar.gz", hash = "sha256:85aea8567a078b64e4922bc7df5be518e36946994127f3d37f8d0f6509fb9852", size = 29250, upload-time = "2026-09-03T16:03:21.796Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/4e/fe48ac636a76ecc365061e7124b72f72ce5c73e66c53082e15f2c80e4674/phyelds-7.1.2.tar.gz", hash = "sha256:091b893863c79ea7ff0817c5bd33dc0ce3544f1607ff8954b7ab0ded3e4a42aa", size = 29511, upload-time = "2026-10-12T15:57:34.671Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/b7/85/741221713a97c7d73aebb2405596dcec0b908b6d1d908a2f19542e181b8e/phyelds-7.1.1-py3-none-any.whl", hash = "sha256:18ee2f4dacf28f75b826f855afeb7a07599ca3d353a6bf22bf37807ad04526f8", size = 38201, upload-time = "2026-09-03T16:03:20.835Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/e4/fe5a40d15c55921f782db8df9bbd885d7cc0c9eeaa3365a392f19c83e3bd/phyelds-7.1.2-py3-none-any.whl", hash = "sha256:1673d92b708802b934bc0fe481aa95a4f415b28b156eb4a0a224bbdc97696bd4", size = 38521, upload-time = "2026-10-12T15:57:33.441Z" },
 ]
 
 [[package]]
@@ -1899,7 +1899,7 @@ requires-dist = [
     { name = "mesa", specifier = ">=3.5.1" },
     { name = "mesa", extras = ["viz"], marker = "extra == 'viz'", specifier = ">=3.5.1" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "phyelds", specifier = ">=7.1.1" },
+    { name = "phyelds", specifier = ">=7.1.2" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "tensordict", specifier = ">=0.9" },

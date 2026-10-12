@@ -5,7 +5,7 @@ description = "Independent online RL on a collectively computed Phyelds field, s
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "phyelds>=7.1.1",
+    "phyelds>=7.1.2",
     "mesa>=3.5.1",
     "torch>=2.6",
     "torchrl>=0.9",

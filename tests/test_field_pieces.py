@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import pytest
+from phyelds.calculus import aggregate
 from phyelds.libraries.device import sense
 
 from swarm_rl.fields import AggregateRuntime
@@ -95,3 +96,18 @@ def test_pieces_stack_as_decorators():
 @pytest.mark.parametrize("piece", [capped(1.0), blocked_by("blocked"), temporal_delta])
 def test_pieces_keep_the_name_of_the_field_they_wrap(piece):
     assert piece(reading).__name__ == "reading"
+
+
+@stored("delta")
+@temporal_delta
+@aggregate
+def branching_reading() -> float:
+    if sense("blocked"):
+        return INF
+    return reading()
+
+
+def test_pieces_stack_over_an_aggregate_field_once():
+    """An ``@aggregate`` field may branch; the pieces above it must still apply exactly once."""
+    rounds = readings(branching_reading, [5.0, 3.0, 3.0], blocked=[False, False, True])
+    assert [r["delta"] for r in rounds] == [0.0, 2.0, 0.0]

@@ -16,9 +16,9 @@ or, equivalently, as plain calls: ``temporal_delta(blocked_by("obstacle_detected
 Each piece runs the field it wraps inside its own aligned frame. Phyelds matches the state and
 the messages of a call by its position in the call stack, so this is what keeps the pieces
 independent of one another and lets nodes on different branches keep talking to each other on
-the calls that follow. The wrapped field must therefore be a plain function, not an
-``@aggregate`` one: Phyelds re-executes the source of an ``@aggregate`` function, decorators
-included, and would apply the stack twice.
+the calls that follow. The wrapped field may be a plain function or an ``@aggregate`` one (needed
+when it branches); ``@aggregate`` must then be its innermost decorator, as Phyelds (>= 7.1.2)
+only drops the decorators written above it when it re-executes the function's source.
 """
 
 from __future__ import annotations
