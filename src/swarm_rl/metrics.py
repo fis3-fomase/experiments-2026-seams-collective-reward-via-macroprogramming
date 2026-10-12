@@ -8,6 +8,11 @@ import numpy as np
 
 from swarm_rl.fields.gradient import FieldOutput
 
+NEAR_GOAL_REGION_FACTOR = 3.0
+"""An agent is *near* the goal within this multiple of the goal-region radius (the paper's F)."""
+BOUNDARY_TOLERANCE_UNITS = 0.5
+"""Distance from a wall, in world units, under which an agent counts as pressed against it."""
+
 
 def connectivity(adjacency: np.ndarray) -> tuple[int, float]:
     """Number of connected components and mean degree of the communication graph."""
@@ -31,7 +36,7 @@ def connectivity(adjacency: np.ndarray) -> tuple[int, float]:
 
 
 def boundary_pinned_fraction(
-    positions: np.ndarray, width: float, height: float, tolerance: float = 0.5
+    positions: np.ndarray, width: float, height: float, tolerance: float = BOUNDARY_TOLERANCE_UNITS
 ) -> float:
     """Fraction of agents pressed against a wall."""
     if positions.size == 0:
@@ -69,7 +74,9 @@ def collective_metrics(
         "agents_obstructed": float(sum(1 for f in fields if f.is_obstructed)),
         "connected_components": float(components),
         "mean_degree": mean_degree,
-        "agents_near_goal": float((true_distances <= 3.0 * goal_region_radius).sum()),
+        "agents_near_goal": float(
+            (true_distances <= NEAR_GOAL_REGION_FACTOR * goal_region_radius).sum()
+        ),
     }
     if positions is not None and environment_size is not None:
         metrics["boundary_pinned"] = boundary_pinned_fraction(positions, *environment_size)
