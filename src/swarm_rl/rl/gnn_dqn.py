@@ -12,7 +12,7 @@ from torch import nn
 
 from swarm_rl.config import RLConfig
 from swarm_rl.rl._torch_env import torch
-from swarm_rl.rl.base import ActionSample, AgentLearner
+from swarm_rl.rl.base import ActionSample, AgentLearner, linear_epsilon_step
 from swarm_rl.rl.discrete_actions import ACTIONS, N_ACTIONS
 
 DIRECTION_CHANNELS = 4
@@ -194,8 +194,7 @@ class GraphDQNPool:
     def exploration_step(self) -> None:
         if self.config.frozen:
             return
-        decrement = (self.config.eps_init - self.config.eps_end) / self.config.annealing_num_steps
-        self._eps = max(self.config.eps_end, self._eps - decrement)
+        self._eps = linear_epsilon_step(self._eps, self.config)
 
     # -- training --------------------------------------------------------------------------------
 

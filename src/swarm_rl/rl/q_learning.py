@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from swarm_rl.config import RLConfig
-from swarm_rl.rl.base import ActionSample, AgentLearner
+from swarm_rl.rl.base import ActionSample, AgentLearner, linear_epsilon_step
 from swarm_rl.rl.discrete_actions import ACTIONS, N_ACTIONS
 
 PREFERRED_FEATURES: tuple[str, ...] = (
@@ -103,8 +103,7 @@ class TabularQLearner(AgentLearner):
         }
 
     def exploration_step(self) -> None:
-        decrement = (self.config.eps_init - self.config.eps_end) / self.config.annealing_num_steps
-        self._eps = max(self.config.eps_end, self._eps - decrement)
+        self._eps = linear_epsilon_step(self._eps, self.config)
 
     def state_dict(self) -> dict[str, Any]:
         return {

@@ -166,3 +166,16 @@ def test_frozen_learners_act_but_never_learn():
     for _ in range(10):
         learning.step()
     assert learning.swarm[0].learner.visits.sum() > 0
+
+
+def test_epsilon_decays_linearly_to_its_floor_and_stays_there():
+    from swarm_rl.rl.base import linear_epsilon_step
+
+    config = RLConfig(eps_init=1.0, eps_end=0.2, annealing_num_steps=4)
+    eps = config.eps_init
+    trajectory = []
+    for _ in range(6):
+        eps = linear_epsilon_step(eps, config)
+        trajectory.append(eps)
+
+    np.testing.assert_allclose(trajectory, [0.8, 0.6, 0.4, 0.2, 0.2, 0.2])

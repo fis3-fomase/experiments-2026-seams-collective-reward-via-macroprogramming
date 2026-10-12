@@ -130,6 +130,13 @@ class RoundRobinPool:
         return (agent_id for agent_id, cohort in self._cohort.items() if cohort == due)
 
 
+def linear_epsilon_step(eps: float, config: RLConfig) -> float:
+    """One step of the linear epsilon schedule, from ``eps_init`` to ``eps_end`` over
+    ``annealing_num_steps`` simulation steps, then flat."""
+    decrement = (config.eps_init - config.eps_end) / config.annealing_num_steps
+    return max(config.eps_end, eps - decrement)
+
+
 def make_pool(model: Any, config: RLConfig) -> LearnerPool:
     """Pick how the population is driven: one learner per agent, or one shared network.
 
