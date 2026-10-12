@@ -32,6 +32,11 @@ DISTANCE_FEATURES: tuple[str, ...] = ("field_distance",)
 HINT_FEATURES: tuple[str, ...] = ("descent_dx", "descent_dy")
 POSITION_FEATURES: tuple[str, ...] = ("pos_x", "pos_y")
 
+NEUTRAL_RANK = 0.5
+"""Neighbour rank reported when there is nothing to compare with: neither closer nor farther."""
+MIN_BEARING_NORM = 1e-9
+"""Below this offset length a neighbour sits on top of us and gives no usable direction."""
+
 
 def feature_names(observation: ObservationConfig) -> tuple[str, ...]:
     position = POSITION_FEATURES if observation.include_position else ()
@@ -146,7 +151,7 @@ def _neighbour_rank(field: FieldOutput) -> float:
     """Fraction of the neighbours we are closer to the goal than -- ordinal, no absolute scale."""
     finite = [value for value in field.neighbour_distances.values() if np.isfinite(value)]
     if not finite or not field.is_connected:
-        return 0.5
+        return NEUTRAL_RANK
     return float(np.mean([value > field.distance for value in finite]))
 
 
@@ -164,6 +169,6 @@ def _descent_hint(view: LocalView, field: FieldOutput) -> tuple[float, float]:
         return 0.0, 0.0
     offset = view.neighbour_offsets[matches[0]]
     norm = float(np.linalg.norm(offset))
-    if norm < 1e-9:
+    if norm < MIN_BEARING_NORM:
         return 0.0, 0.0
     return float(offset[0] / norm), float(offset[1] / norm)
