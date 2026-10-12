@@ -77,3 +77,26 @@ def test_frozen_deploys_without_learning():
         model.step()
     assert all(torch.equal(a, b) for a, b in zip(before, model.pool.net.parameters(), strict=True))
     assert not model.pool.buffer, "a frozen pool has nothing to remember"
+
+
+def test_a_training_batch_keeps_the_agent_transitions_bounded():
+    from swarm_rl.rl.gnn_dqn import MAX_AGENT_TRANSITIONS_PER_BATCH, MIN_GRAPHS_PER_BATCH
+
+    small = _model(rl={"batch_size": 8}).pool
+    assert small._batch() == 8, "a small swarm uses the configured batch size"
+
+    large = _model(rl={"batch_size": 512}).pool
+    graphs = large._batch()
+    assert graphs * len(large.ids) <= MAX_AGENT_TRANSITIONS_PER_BATCH
+    assert graphs >= MIN_GRAPHS_PER_BATCH
+
+
+def test_the_graph_buffer_is_sized_in_graphs_not_agent_transitions():
+    from swarm_rl.rl.gnn_dqn import AGENT_TRANSITIONS_PER_STORED_GRAPH, MIN_REPLAY_GRAPHS
+
+    tiny = _model(rl={"buffer_size": 1}).pool
+    assert tiny.buffer.maxlen == MIN_REPLAY_GRAPHS
+
+    buffer_size = 100 * AGENT_TRANSITIONS_PER_STORED_GRAPH
+    sized = _model(rl={"buffer_size": buffer_size}).pool
+    assert sized.buffer.maxlen == buffer_size // AGENT_TRANSITIONS_PER_STORED_GRAPH

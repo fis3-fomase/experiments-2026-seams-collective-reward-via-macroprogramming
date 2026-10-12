@@ -17,6 +17,23 @@ from swarm_rl.rl.discrete_actions import ACTIONS, N_ACTIONS
 
 DIRECTION_CHANNELS = 4
 """How many independently-gated bearing aggregates each layer computes (the learned 'hint')."""
+SPATIAL_DIMS = 2
+NODE_STREAMS = 3
+"""What a layer mixes per node besides the bearings: own state, neighbour mean, their difference."""
+DEFAULT_HIDDEN = 64
+"""Width used when ``rl.hidden`` is empty."""
+DEFAULT_LAYERS = 2
+"""Message-passing rounds (hops) used when ``rl.hidden`` is empty."""
+
+AGENT_TRANSITIONS_PER_STORED_GRAPH = 64
+"""``rl.buffer_size`` counts agent transitions; one stored graph is worth this many of them."""
+MIN_REPLAY_GRAPHS = 32
+MIN_GRAPHS_TO_TRAIN = 8
+"""Graph transitions the buffer must hold before the first update."""
+MAX_AGENT_TRANSITIONS_PER_BATCH = 2048
+"""A batch of B graphs is B * n agent transitions; this keeps the product tractable on CPU."""
+MIN_GRAPHS_PER_BATCH = 2
+MAX_GRAD_NORM = 10.0
 
 
 class SharedPolicyStub(AgentLearner):
@@ -35,12 +52,13 @@ class SharedPolicyStub(AgentLearner):
 class GraphQNet(nn.Module):
     """Two rounds of message passing over the communication graph, then per-agent Q values."""
 
-    def __init__(self, obs_dim: int, hidden: int, layers: int = 2) -> None:
+    def __init__(self, obs_dim: int, hidden: int, layers: int = DEFAULT_LAYERS) -> None:
         super().__init__()
         self.encode = nn.Linear(obs_dim, hidden)
         self.gate = nn.ModuleList(nn.Linear(hidden, DIRECTION_CHANNELS) for _ in range(layers))
         self.mix = nn.ModuleList(
-            nn.Linear(3 * hidden + 2 * DIRECTION_CHANNELS, hidden) for _ in range(layers)
+            nn.Linear(NODE_STREAMS * hidden + SPATIAL_DIMS * DIRECTION_CHANNELS, hidden)
+            for _ in range(layers)
         )
         self.head = nn.Sequential(nn.ReLU(), nn.Linear(hidden, N_ACTIONS))
 
@@ -54,7 +72,9 @@ class GraphQNet(nn.Module):
             neighbour_mean = weights @ h
             g = torch.tanh(gate(h))  # (B, n, k)
             moments = weights @ torch.cat([g, _outer(g, positions)], dim=-1)
-            bearings = moments[..., DIRECTION_CHANNELS:].unflatten(-1, (DIRECTION_CHANNELS, 2))
+            bearings = moments[..., DIRECTION_CHANNELS:].unflatten(
+                -1, (DIRECTION_CHANNELS, SPATIAL_DIMS)
+            )
             bearings = bearings - moments[..., :DIRECTION_CHANNELS].unsqueeze(-1) * (
                 positions.unsqueeze(-2)
             )
@@ -82,8 +102,8 @@ class GraphDQNPool:
         torch.manual_seed(model.config.seed)
 
         # `hidden` doubles as the depth: each entry is one message-passing layer, and a layer is one hop
-        hidden = int(config.hidden[0]) if config.hidden else 64
-        layers = max(1, len(config.hidden) or 2)
+        hidden = int(config.hidden[0]) if config.hidden else DEFAULT_HIDDEN
+        layers = max(1, len(config.hidden) or DEFAULT_LAYERS)
         self.net = GraphQNet(model.obs_dim, hidden, layers)
         self.target = GraphQNet(model.obs_dim, hidden, layers)
         self.target.load_state_dict(self.net.state_dict())
@@ -91,7 +111,9 @@ class GraphDQNPool:
         if config.init_policy:
             self.load(config.init_policy)
 
-        self.buffer: deque[dict[str, np.ndarray]] = deque(maxlen=max(32, config.buffer_size // 64))
+        self.buffer: deque[dict[str, np.ndarray]] = deque(
+            maxlen=max(MIN_REPLAY_GRAPHS, config.buffer_size // AGENT_TRANSITIONS_PER_STORED_GRAPH)
+        )
         self._rng = np.random.default_rng(model.config.seed)
         self._eps = config.eps_end if config.frozen else float(config.eps_init)
         self._pending: dict[str, np.ndarray] | None = None
@@ -149,7 +171,7 @@ class GraphDQNPool:
     def update_all(self, step: int, *, collect_metrics: bool = False) -> dict[str, float]:
         ready = (
             not self.config.frozen
-            and len(self.buffer) >= 8
+            and len(self.buffer) >= MIN_GRAPHS_TO_TRAIN
             and step >= self.config.warmup_steps
             and step % max(1, self.config.update_every) == 0
         )
@@ -160,7 +182,7 @@ class GraphDQNPool:
             loss = self._loss(batch)
             self.optimiser.zero_grad()
             loss.backward()
-            nn.utils.clip_grad_norm_(self.net.parameters(), 10.0)
+            nn.utils.clip_grad_norm_(self.net.parameters(), MAX_GRAD_NORM)
             self.optimiser.step()
             self._soft_update()
             self._last_loss = float(loss.detach())
@@ -179,8 +201,8 @@ class GraphDQNPool:
     # -- training --------------------------------------------------------------------------------
 
     def _batch(self) -> int:
-        # A batch is B graphs = B * n agent transitions; keep that product bounded on CPU.
-        return max(2, min(self.config.batch_size, 2048 // max(1, len(self.ids))))
+        bounded = MAX_AGENT_TRANSITIONS_PER_BATCH // max(1, len(self.ids))
+        return max(MIN_GRAPHS_PER_BATCH, min(self.config.batch_size, bounded))
 
     def _loss(self, batch: Sequence[dict[str, np.ndarray]]) -> torch.Tensor:
         stack = lambda key: torch.from_numpy(np.stack([entry[key] for entry in batch]))
