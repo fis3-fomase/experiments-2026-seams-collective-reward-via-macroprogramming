@@ -40,9 +40,22 @@ class AggregateRuntime:
         neighbours_of: Callable[[int], Iterable[int]],
     ) -> dict[int, FieldOutput]:
         """Execute one synchronous round and return each node's field output."""
+        outputs = self.run_round_outputs(node_ids, sensors_of, neighbours_of)
+        return {node_id: field_output_from(stored) for node_id, stored in outputs.items()}
+
+    def run_round_outputs(
+        self,
+        node_ids: Iterable[int],
+        sensors_of: Callable[[int], dict[str, Any]],
+        neighbours_of: Callable[[int], Iterable[int]],
+    ) -> dict[int, dict[str, Any]]:
+        """Execute one synchronous round and return what each node's program stored, untyped.
+
+        Any program can run through here, not only one storing every ``FieldOutput`` key.
+        """
         previous_outbox = self._outbox  # snapshot => order-independent round
         new_outbox: dict[int, dict[str, Any]] = {}
-        results: dict[int, FieldOutput] = {}
+        results: dict[int, dict[str, Any]] = {}
 
         for node_id in node_ids:
             inbox = {
@@ -59,7 +72,7 @@ class AggregateRuntime:
 
             new_outbox[node_id] = node_engine.cooldown()
             self._state[node_id] = node_engine.state_trace()
-            results[node_id] = field_output_from(context.outputs)
+            results[node_id] = dict(context.outputs)
 
         self._outbox = new_outbox
         self.rounds += 1
