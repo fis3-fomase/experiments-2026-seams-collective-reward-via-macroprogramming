@@ -3,10 +3,23 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveFloat,
+    PositiveInt,
+)
+
+MIN_TABULAR_BINS = 2
+"""Fewer bins than this cannot tell any two observations apart."""
+
+Probability = Annotated[float, Field(ge=0.0, le=1.0)]
 
 
 class _Base(BaseModel):
@@ -16,16 +29,16 @@ class _Base(BaseModel):
 class SimulationConfig(_Base):
     """The physical world. Mesa owns all of this; none of it reaches a learner directly."""
 
-    agents: int = 100
+    agents: PositiveInt = 100
     environment_size: tuple[float, float] = (100.0, 100.0)
-    max_steps: int = 2000
-    communication_radius: float = 15.0
-    max_speed: float = 1.0
-    dt: float = 1.0
+    max_steps: PositiveInt = 2000
+    communication_radius: PositiveFloat = 15.0
+    max_speed: NonNegativeFloat = 1.0
+    dt: PositiveFloat = 1.0
     goal: tuple[float, float] = (80.0, 80.0)
-    goal_sensing_radius: float = 12.0
-    goal_region_radius: float = 5.0
-    goal_drift_after: int = 0
+    goal_sensing_radius: NonNegativeFloat = 12.0
+    goal_region_radius: NonNegativeFloat = 5.0
+    goal_drift_after: NonNegativeInt = 0
     """Step from which the goal starts drifting. ``0`` keeps it still for the whole run."""
     goal_drift_velocity: tuple[float, float] = (-0.05, -0.05)
     """Goal velocity once the drift starts, in units per step. Slow on purpose: the swarm has to
@@ -39,16 +52,16 @@ class SimulationConfig(_Base):
     An obstacle blocks two things: movement through it, and radio links crossing it. The second is
     what turns the field into a *geodesic* distance -- the gradient has to go around.
     """
-    obstacle_sensing_radius: float = 4.0
+    obstacle_sensing_radius: NonNegativeFloat = 4.0
     """Range of the local proximity sensor. Within it a node branches out of the field entirely."""
 
 
 class PhyeldsConfig(_Base):
     """Normalisation applied to the field outputs before they reach an observation."""
 
-    max_distance: float = 200.0
+    max_distance: PositiveFloat = 200.0
     delta_scale: float = 1.0
-    max_age: float = 20.0
+    max_age: PositiveFloat = 20.0
     """Rounds after which the information behind an estimate counts as fully stale."""
 
 
@@ -83,7 +96,7 @@ class ObservationConfig(_Base):
     Locally computable (neighbour field values x relative bearings), but it makes the task much
     easier -- the interesting ablation is to turn it off.
     """
-    max_neighbors_norm: float = 10.0
+    max_neighbors_norm: PositiveFloat = 10.0
 
 
 class RewardConfig(_Base):
@@ -101,37 +114,37 @@ class RewardConfig(_Base):
     *disconnecting from the swarm* more attractive than receiving a worsening estimate, and
     agents promptly learn to scatter -- the field fragments and the experiment is meaningless.
     """
-    clip: float = 1.0
+    clip: PositiveFloat = 1.0
 
 
 class RLConfig(_Base):
     algorithm: Literal["td3", "dqn", "tabular", "random", "gnn_dqn"] = "td3"
-    gamma: float = 0.95
+    gamma: Probability = 0.95
     hidden: tuple[int, ...] = (64, 64)
-    batch_size: int = 64
-    buffer_size: int = 10_000
-    warmup_steps: int = 500
-    update_every: int = 4
-    updates_per_call: int = 1
-    tau: float = 0.005
+    batch_size: PositiveInt = 64
+    buffer_size: PositiveInt = 10_000
+    warmup_steps: NonNegativeInt = 500
+    update_every: PositiveInt = 4
+    updates_per_call: PositiveInt = 1
+    tau: Annotated[float, Field(gt=0.0, le=1.0)] = 0.005
 
     # TD3
-    lr_actor: float = 3.0e-4
-    lr_critic: float = 3.0e-4
-    policy_delay: int = 2
-    policy_noise: float = 0.2
-    noise_clip: float = 0.5
-    sigma_init: float = 0.6
-    sigma_end: float = 0.1
-    annealing_num_steps: int = 1500
+    lr_actor: PositiveFloat = 3.0e-4
+    lr_critic: PositiveFloat = 3.0e-4
+    policy_delay: PositiveInt = 2
+    policy_noise: NonNegativeFloat = 0.2
+    noise_clip: NonNegativeFloat = 0.5
+    sigma_init: NonNegativeFloat = 0.6
+    sigma_end: NonNegativeFloat = 0.1
+    annealing_num_steps: PositiveInt = 1500
 
     # DQN / tabular
-    lr: float = 1.0e-3
-    eps_init: float = 1.0
-    eps_end: float = 0.05
+    lr: PositiveFloat = 1.0e-3
+    eps_init: Probability = 1.0
+    eps_end: Probability = 0.05
     double_dqn: bool = True
-    tabular_bins: int = 6
-    tabular_lr: float = 0.1
+    tabular_bins: Annotated[int, Field(ge=MIN_TABULAR_BINS)] = 6
+    tabular_lr: PositiveFloat = 0.1
 
     # Training regime
     parameter_sharing: bool = False
@@ -149,11 +162,11 @@ class RLConfig(_Base):
 
 
 class LoggingConfig(_Base):
-    log_every: int = 20
+    log_every: PositiveInt = 20
     out_dir: str = "runs"
-    snapshot_every: int = 10
+    snapshot_every: NonNegativeInt = 10
     """Steps between position snapshots written for the animation (0 disables)."""
-    q_snapshot_every: int = 0
+    q_snapshot_every: NonNegativeInt = 0
     """Steps between Q-table snapshots, written to ``q_tables.npz`` (0 disables).
 
     Only meaningful for the tabular learner. With the ``goal_only`` observation a table is 36x5
