@@ -30,11 +30,29 @@ from swarm_rl.campaign import RunSpec, estimate_minutes, expand, load
 from swarm_rl.experiment import is_complete, run_experiment
 
 MANIFEST_FIELDS = (
-    "group", "case", "seed", "dir", "status", "seconds", "ms_per_step",
-    "agents", "communication_radius", "algorithm", "reward_kind", "drifting", "resumed",
-    "agents_near_goal", "agents_in_goal_region", "true_distance_mean",
-    "field_coverage", "mean_degree", "connected_components", "boundary_pinned",
-    "reward_mean", "agents_obstructed", "error",
+    "group",
+    "case",
+    "seed",
+    "dir",
+    "status",
+    "seconds",
+    "ms_per_step",
+    "agents",
+    "communication_radius",
+    "algorithm",
+    "reward_kind",
+    "drifting",
+    "resumed",
+    "agents_near_goal",
+    "agents_in_goal_region",
+    "true_distance_mean",
+    "field_coverage",
+    "mean_degree",
+    "connected_components",
+    "boundary_pinned",
+    "reward_mean",
+    "agents_obstructed",
+    "error",
 )
 
 
@@ -91,9 +109,11 @@ def dependent(specs: list[RunSpec], root: Path) -> list[RunSpec]:
     They are recognised by an override that points inside the campaign's own output directory,
     which is exactly what the ``{root}`` template produces.
     """
-    return [spec for spec in specs
-            if any(isinstance(value, str) and str(root) in value
-                   for value in spec.overrides.values())]
+    return [
+        spec
+        for spec in specs
+        if any(isinstance(value, str) and str(root) in value for value in spec.overrides.values())
+    ]
 
 
 def independent(specs: list[RunSpec], root: Path) -> list[RunSpec]:
@@ -121,24 +141,32 @@ def main() -> None:
             minutes = sum(estimate_minutes(spec.config()) for spec in items)
             total += minutes
             print(f"{group:24s} {len(items):4d} runs  ~{minutes / 60:5.1f} core-h")
-        print(f"\n{len(specs)} runs, ~{total / 60:.1f} core-h "
-              f"(~{total / 60 / args.jobs:.1f} h at {args.jobs} jobs) -> {root}")
+        print(
+            f"\n{len(specs)} runs, ~{total / 60:.1f} core-h "
+            f"(~{total / 60 / args.jobs:.1f} h at {args.jobs} jobs) -> {root}"
+        )
         return
 
     # Resume on the run's *own* step count, so a short smoke run is not mistaken for a full one.
     pending = [
-        spec for spec in specs
+        spec
+        for spec in specs
         if args.force or not is_complete(spec.out_dir, spec.config().simulation.max_steps)
     ]
-    print(f"{len(specs)} runs, {len(specs) - len(pending)} already done, "
-          f"{len(pending)} to run on {args.jobs} workers -> {root}")
+    print(
+        f"{len(specs)} runs, {len(specs) - len(pending)} already done, "
+        f"{len(pending)} to run on {args.jobs} workers -> {root}"
+    )
     root.mkdir(parents=True, exist_ok=True)
 
     # Runs finished by an earlier invocation still belong in the manifest: the report reads that
     # file, and a resumed campaign is not a smaller campaign.
     todo = {str(spec.out_dir) for spec in pending}
-    rows: list[dict] = [describe(spec) | {"status": "ok", "resumed": 1}
-                        for spec in specs if str(spec.out_dir) not in todo]
+    rows: list[dict] = [
+        describe(spec) | {"status": "ok", "resumed": 1}
+        for spec in specs
+        if str(spec.out_dir) not in todo
+    ]
     write_manifest(root / "manifest.csv", rows)  # a resume with nothing to do still writes one
     started = time.perf_counter()
     # Two phases, not one pool per group. A pool per group means every group ends with idle workers
@@ -154,9 +182,12 @@ def main() -> None:
             for row in pool.imap_unordered(run_one, phase, chunksize=1):
                 rows.append(row)
                 elapsed = (time.perf_counter() - started) / 60
-                print(f"[{len(rows):4d}/{len(specs)}] {elapsed:6.1f} min  {row['status']:6s} "
-                      f"{row['group']}/{row['case']}/seed{row['seed']}"
-                      f"  near={row.get('agents_near_goal', float('nan'))}", flush=True)
+                print(
+                    f"[{len(rows):4d}/{len(specs)}] {elapsed:6.1f} min  {row['status']:6s} "
+                    f"{row['group']}/{row['case']}/seed{row['seed']}"
+                    f"  near={row.get('agents_near_goal', float('nan'))}",
+                    flush=True,
+                )
                 write_manifest(root / "manifest.csv", rows)
 
     failed = [row for row in rows if row["status"] != "ok"]

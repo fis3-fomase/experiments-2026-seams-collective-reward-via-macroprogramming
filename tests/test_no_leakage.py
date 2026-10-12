@@ -1,6 +1,5 @@
 """Tests ensuring ground truth cannot leak to agent observations or rewards."""
 
-
 from __future__ import annotations
 
 import inspect
@@ -47,17 +46,23 @@ def test_moving_the_goal_cannot_change_an_observation():
     """The observation is a function of field output and local sensing, nothing else."""
     rng = np.random.default_rng(0)
     view = _view(rng)
-    field = FieldOutput(distance=12.0, delta=0.4, is_source=False,
-                        neighbour_distances={1: 9.0, 2: 14.0, 3: float("inf")})
+    field = FieldOutput(
+        distance=12.0,
+        delta=0.4,
+        is_source=False,
+        neighbour_distances={1: 9.0, 2: 14.0, 3: float("inf")},
+    )
 
     near = Config().simulation
     far = SimulationConfig(goal=(5.0, 5.0))
     assert near.goal != far.goal
 
-    first = build_observation(view, field, observation=ObservationConfig(),
-                              phyelds=PhyeldsConfig(), simulation=near)
-    second = build_observation(view, field, observation=ObservationConfig(),
-                               phyelds=PhyeldsConfig(), simulation=far)
+    first = build_observation(
+        view, field, observation=ObservationConfig(), phyelds=PhyeldsConfig(), simulation=near
+    )
+    second = build_observation(
+        view, field, observation=ObservationConfig(), phyelds=PhyeldsConfig(), simulation=far
+    )
     assert np.array_equal(first, second)
 
 
@@ -88,8 +93,13 @@ def test_observations_are_finite_float32_even_when_unreached():
         neighbour_velocities=np.zeros((0, 2)),
     )
     for view in (empty, _view(rng)):
-        obs = build_observation(view, field, observation=ObservationConfig(),
-                                phyelds=PhyeldsConfig(), simulation=SimulationConfig())
+        obs = build_observation(
+            view,
+            field,
+            observation=ObservationConfig(),
+            phyelds=PhyeldsConfig(),
+            simulation=SimulationConfig(),
+        )
         assert obs.dtype == np.float32
         assert np.isfinite(obs).all()
         assert (np.abs(obs) <= 1.0 + 1e-6).all()
@@ -103,10 +113,18 @@ def test_observation_without_the_absolute_field_value_keeps_only_relative_inform
     assert {"field_delta", "field_local_variation", "field_neighbour_rank"} <= set(names)
 
     view = _view(np.random.default_rng(2))
-    near = FieldOutput(distance=12.0, delta=0.4, is_source=False,
-                       neighbour_distances={1: 9.0, 2: 14.0, 3: float("inf")})
-    far = FieldOutput(distance=112.0, delta=0.4, is_source=False,
-                      neighbour_distances={1: 109.0, 2: 114.0, 3: float("inf")})
+    near = FieldOutput(
+        distance=12.0,
+        delta=0.4,
+        is_source=False,
+        neighbour_distances={1: 9.0, 2: 14.0, 3: float("inf")},
+    )
+    far = FieldOutput(
+        distance=112.0,
+        delta=0.4,
+        is_source=False,
+        neighbour_distances={1: 109.0, 2: 114.0, 3: float("inf")},
+    )
     build = lambda field, cfg: build_observation(
         view, field, observation=cfg, phyelds=PhyeldsConfig(), simulation=SimulationConfig()
     )
@@ -143,8 +161,11 @@ def test_info_age_reaches_the_observation_and_saturates():
     index = names.index("field_info_age")
     view = _view(np.random.default_rng(4))
     build = lambda f: build_observation(
-        view, f, observation=ObservationConfig(), phyelds=PhyeldsConfig(),
-        simulation=SimulationConfig()
+        view,
+        f,
+        observation=ObservationConfig(),
+        phyelds=PhyeldsConfig(),
+        simulation=SimulationConfig(),
     )[index]
     assert build(FieldOutput(distance=12.0, delta=0.0, is_source=False, info_age=0.0)) == 0.0
     assert build(FieldOutput(distance=12.0, delta=0.0, is_source=False, info_age=10.0)) == 0.5
@@ -174,15 +195,23 @@ def test_position_is_self_localisation_not_knowledge_of_the_goal():
     build = lambda view, sim: build_observation(
         view, field, observation=with_position, phyelds=PhyeldsConfig(), simulation=sim
     )
-    view = LocalView(velocity=np.zeros(2), neighbour_ids=np.zeros(0, dtype=np.int64),
-                     neighbour_offsets=np.zeros((0, 2)), neighbour_velocities=np.zeros((0, 2)),
-                     position=np.array([75.0, 25.0]))
+    view = LocalView(
+        velocity=np.zeros(2),
+        neighbour_ids=np.zeros(0, dtype=np.int64),
+        neighbour_offsets=np.zeros((0, 2)),
+        neighbour_velocities=np.zeros((0, 2)),
+        position=np.array([75.0, 25.0]),
+    )
 
     near, far = Config().simulation, SimulationConfig(goal=(5.0, 5.0))
     assert np.array_equal(build(view, near), build(view, far)), "the goal must not move a feature"
     # Scaled to [-1, 1] by the environment size, and it does move when the *agent* does.
     assert build(view, near).tolist() == [0.0, 0.0, pytest.approx(0.5), pytest.approx(-0.5)]
-    moved = LocalView(velocity=np.zeros(2), neighbour_ids=np.zeros(0, dtype=np.int64),
-                      neighbour_offsets=np.zeros((0, 2)), neighbour_velocities=np.zeros((0, 2)),
-                      position=np.array([10.0, 90.0]))
+    moved = LocalView(
+        velocity=np.zeros(2),
+        neighbour_ids=np.zeros(0, dtype=np.int64),
+        neighbour_offsets=np.zeros((0, 2)),
+        neighbour_velocities=np.zeros((0, 2)),
+        position=np.array([10.0, 90.0]),
+    )
     assert not np.array_equal(build(view, near), build(moved, near))

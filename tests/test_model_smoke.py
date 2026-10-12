@@ -25,8 +25,9 @@ def small_config(**overrides) -> Config:
 
 @pytest.mark.parametrize("algorithm", ["random", "tabular", "td3", "dqn"])
 def test_full_pipeline_runs(algorithm: str):
-    model = SwarmModel(small_config(rl={"algorithm": algorithm, "warmup_steps": 4,
-                                        "batch_size": 4}))
+    model = SwarmModel(
+        small_config(rl={"algorithm": algorithm, "warmup_steps": 4, "batch_size": 4})
+    )
     model.run(12)
 
     assert model.steps == 12

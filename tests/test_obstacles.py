@@ -48,8 +48,7 @@ def test_an_obstructed_node_drops_out_of_the_field():
 def test_the_gradient_routes_around_an_obstacle():
     """Two paths from the source; the short one is blocked, so the estimate counts the detour."""
     # 0 -- 1 -- 2 (direct, node 1 obstructed)   /   0 -- 3 -- 4 -- 2 (detour, all free)
-    positions = {0: (0.0, 0.0), 1: (1.0, 0.0), 2: (2.0, 0.0),
-                 3: (0.0, 1.0), 4: (2.0, 1.0)}
+    positions = {0: (0.0, 0.0), 1: (1.0, 0.0), 2: (2.0, 0.0), 3: (0.0, 1.0), 4: (2.0, 1.0)}
     links = {0: [1, 3], 1: [0, 2], 2: [1, 4], 3: [0, 4], 4: [3, 2]}
 
     def sensors_of(node_id: int) -> dict:
@@ -109,8 +108,10 @@ def test_agents_never_spawn_on_an_obstacle():
         simulation={"agents": 200}, rl={"algorithm": "random"}
     )
     model = SwarmModel(config)
-    margin = max(model.environment.obstacle_sensing_radius,
-                 model.environment.max_speed * model.environment.dt)
+    margin = max(
+        model.environment.obstacle_sensing_radius,
+        model.environment.max_speed * model.environment.dt,
+    )
     assert margin > 0.0
     assert all(model.environment.clearance(agent.position) > margin for agent in model.swarm)
     assert not any(model.environment.senses_obstacle(agent.position) for agent in model.swarm)

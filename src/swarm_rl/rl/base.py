@@ -1,6 +1,5 @@
 """Learner interfaces and scheduling pool for independent per-agent RL algorithms."""
 
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -15,8 +14,7 @@ from swarm_rl.config import RLConfig
 
 @dataclass(frozen=True, slots=True)
 class ActionSample:
-    """What the environment applies, and what the replay buffer stores.
-    """
+    """What the environment applies, and what the replay buffer stores."""
 
     env: np.ndarray
     """(2,) float32 velocity command in [-1, 1]^2."""
@@ -65,8 +63,7 @@ class AgentLearner(ABC):
 
 
 class LearnerPool(Protocol):
-    """How the simulation drives a population of learners.
-    """
+    """How the simulation drives a population of learners."""
 
     def act_all(
         self, observations: Mapping[int, np.ndarray], *, deterministic: bool = False

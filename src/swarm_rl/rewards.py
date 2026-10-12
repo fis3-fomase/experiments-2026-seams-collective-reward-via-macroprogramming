@@ -1,6 +1,5 @@
 """Reward functions derived exclusively from collective Phyelds field output."""
 
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -27,8 +26,7 @@ def make_reward_fn(reward: RewardConfig, phyelds: PhyeldsConfig) -> RewardFn:
     if reward.kind == "local_goal":
 
         def local_goal(field: FieldOutput) -> float:
-            """r(t) = 0 while our own goal sensor fires, -1 otherwise.
-            """
+            """r(t) = 0 while our own goal sensor fires, -1 otherwise."""
             return 0.0 if field.is_source else -reward.clip
 
         return local_goal

@@ -1,5 +1,4 @@
-"""Expand a campaign file into run specifications. Pure functions; no side effects, no torch.
-"""
+"""Expand a campaign file into run specifications. Pure functions; no side effects, no torch."""
 
 from __future__ import annotations
 
@@ -12,7 +11,6 @@ from typing import Any
 import yaml
 
 from swarm_rl.config import Config
-
 
 _MILLISECONDS_PER_MINUTE = 60_000
 _BASE_STEP_MILLISECONDS_PER_AGENT = 0.171
@@ -57,10 +55,14 @@ def build_config(base: str | Path, overrides: dict[str, Any], seed: int) -> Conf
     return Config.model_validate(data)
 
 
-def expand(campaign: dict[str, Any], root: Path, only: list[str] | None = None,
-           seeds: list[int] | None = None, steps: int | None = None) -> list[RunSpec]:
-    """Turn the campaign document into a flat, ordered list of runs.
-    """
+def expand(
+    campaign: dict[str, Any],
+    root: Path,
+    only: list[str] | None = None,
+    seeds: list[int] | None = None,
+    steps: int | None = None,
+) -> list[RunSpec]:
+    """Turn the campaign document into a flat, ordered list of runs."""
     defaults = campaign.get("defaults", {})
     specs: list[RunSpec] = []
     for group, body in campaign["groups"].items():
@@ -72,8 +74,7 @@ def expand(campaign: dict[str, Any], root: Path, only: list[str] | None = None,
         cases: dict[str, dict[str, Any]] = body.get("cases") or {"": {}}
         axes = body.get("grid", {})
         combinations = [
-            dict(zip(axes, values, strict=True))
-            for values in itertools.product(*axes.values())
+            dict(zip(axes, values, strict=True)) for values in itertools.product(*axes.values())
         ] or [{}]
 
         for case_name, case in cases.items():
@@ -117,15 +118,13 @@ def _resolve(overrides: dict[str, Any], root: Path, seed: int) -> dict[str, Any]
 
 
 def estimate_minutes(config: Config) -> float:
-    """Rough wall-clock estimate for the dry run. Fitted to measurements, not a promise.
-    """
+    """Rough wall-clock estimate for the dry run. Fitted to measurements, not a promise."""
     n = config.simulation.agents
     width, height = config.simulation.environment_size
     radius = config.simulation.communication_radius
     degree = min(n - 1, math.pi * radius**2 * n / (width * height))
     estimated_step_milliseconds = (
-        _BASE_STEP_MILLISECONDS_PER_AGENT * n
-        + _STEP_MILLISECONDS_PER_AGENT_NEIGHBOR * n * degree
+        _BASE_STEP_MILLISECONDS_PER_AGENT * n + _STEP_MILLISECONDS_PER_AGENT_NEIGHBOR * n * degree
     )
     if config.simulation.obstacles:
         estimated_step_milliseconds *= _OBSTACLE_STEP_COST_MULTIPLIER

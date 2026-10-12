@@ -1,6 +1,5 @@
 """Independent online tabular Q-learning over discretised continuous observations."""
 
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -25,9 +24,7 @@ PREFERRED_FEATURES: tuple[str, ...] = (
 class TabularQLearner(AgentLearner):
     """Epsilon-greedy Q-learning over a discretised view of the field signal."""
 
-    def __init__(
-        self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int
-    ) -> None:
+    def __init__(self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int) -> None:
         self.agent_id = agent_id
         self.obs_dim = len(features)
         self.config = config

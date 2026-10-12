@@ -7,8 +7,7 @@ from mesa import DataCollector
 
 
 class StepSafeDataCollector(DataCollector):
-    """``DataCollector`` that tolerates being read from another thread.
-    """
+    """``DataCollector`` that tolerates being read from another thread."""
 
     def get_model_vars_dataframe(self) -> pd.DataFrame:
         columns = self.model_vars

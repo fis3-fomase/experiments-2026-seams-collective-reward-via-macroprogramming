@@ -34,9 +34,18 @@ from swarm_rl.viz.style import (
 
 SIDE, RADIUS, WALL = 30.0, 6.0, (0.0, 14.0, 21.0, 16.0)
 
-ENV = Environment(width=SIDE, height=SIDE, goal=np.array([4.0, 26.0]), goal_sensing_radius=4.0,
-                  goal_region_radius=4.0, communication_radius=RADIUS, max_speed=1.0, dt=1.0,
-                  obstacles=np.array([WALL]), obstacle_sensing_radius=2.5)
+ENV = Environment(
+    width=SIDE,
+    height=SIDE,
+    goal=np.array([4.0, 26.0]),
+    goal_sensing_radius=4.0,
+    goal_region_radius=4.0,
+    communication_radius=RADIUS,
+    max_speed=1.0,
+    dt=1.0,
+    obstacles=np.array([WALL]),
+    obstacle_sensing_radius=2.5,
+)
 REWARD_RAMP = LinearSegmentedColormap.from_list("reward", (NEGATIVE, "#eeeeee", POSITIVE))
 
 
@@ -60,9 +69,11 @@ def run_round(runtime: AggregateRuntime, points: np.ndarray) -> dict:
     adjacency = links(points)
     return runtime.run_round(
         range(len(points)),
-        lambda i: {"position": (float(points[i, 0]), float(points[i, 1])),
-                   "goal_detected": ENV.senses_goal(points[i]),
-                   "obstacle_detected": ENV.senses_obstacle(points[i])},
+        lambda i: {
+            "position": (float(points[i, 0]), float(points[i, 1])),
+            "goal_detected": ENV.senses_goal(points[i]),
+            "obstacle_detected": ENV.senses_obstacle(points[i]),
+        },
         lambda i: np.flatnonzero(adjacency[i]).tolist(),
     )
 
@@ -85,7 +96,9 @@ def probe(points: np.ndarray, distance: np.ndarray, q: np.ndarray) -> float:
     return float((distance[visible] + reach[visible]).min()) if visible.any() else float("inf")
 
 
-def reward_field(points: np.ndarray, distance: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def reward_field(
+    points: np.ndarray, distance: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """The reward sampled on a regular grid, as if a device stood on every cell.
 
     Per cell: the best reward a unit step can earn, clip(d(q) - d(q + u)), the heading u that
@@ -113,8 +126,9 @@ def reward_field(points: np.ndarray, distance: np.ndarray) -> tuple[np.ndarray, 
     return gain, heading, level
 
 
-def draw(points: np.ndarray, distance: np.ndarray, level: np.ndarray, heading: np.ndarray,
-         path: Path) -> Path:
+def draw(
+    points: np.ndarray, distance: np.ndarray, level: np.ndarray, heading: np.ndarray, path: Path
+) -> Path:
     figure, axes = plt.subplots(1, 3, figsize=(COL_W, COL_W / 3 + 0.2), constrained_layout=True)
     sources = np.array([ENV.senses_goal(p) for p in points])
     reached = np.isfinite(distance)
@@ -122,13 +136,31 @@ def draw(points: np.ndarray, distance: np.ndarray, level: np.ndarray, heading: n
     titles = ("(a) network", r"(b) field $d_i$", r"(c) reward $r$")
     for index, (axis, title) in enumerate(zip(axes, titles, strict=True)):
         x_min, y_min, x_max, y_max = WALL
-        axis.add_patch(Rectangle((x_min, y_min), x_max - x_min, y_max - y_min,
-                                 facecolor="#dedcd3", edgecolor="none", zorder=4))
+        axis.add_patch(
+            Rectangle(
+                (x_min, y_min),
+                x_max - x_min,
+                y_max - y_min,
+                facecolor="#dedcd3",
+                edgecolor="none",
+                zorder=4,
+            )
+        )
         if index < 2:
-            axis.add_collection(LineCollection(points[edges], colors=AXIS if index == 0 else GRID,
-                                               linewidths=0.4, zorder=2))
-        axis.scatter(*ENV.goal, marker="*", s=70, color=NEGATIVE, edgecolors="white",
-                     linewidths=0.5, zorder=6)
+            axis.add_collection(
+                LineCollection(
+                    points[edges], colors=AXIS if index == 0 else GRID, linewidths=0.4, zorder=2
+                )
+            )
+        axis.scatter(
+            *ENV.goal,
+            marker="*",
+            s=70,
+            color=NEGATIVE,
+            edgecolors="white",
+            linewidths=0.5,
+            zorder=6,
+        )
         axis.set_xlim(0, SIDE)
         axis.set_ylim(0, SIDE)
         axis.set_box_aspect(1)
@@ -141,22 +173,55 @@ def draw(points: np.ndarray, distance: np.ndarray, level: np.ndarray, heading: n
             side.set_linewidth(0.5)
     network, field, reward = axes
     network.scatter(*points.T, s=6, color=INK, lw=0, zorder=3)
-    network.scatter(*points[sources].T, s=16, facecolors="none", edgecolors=NEGATIVE,
-                    linewidths=0.6, zorder=5)
+    network.scatter(
+        *points[sources].T, s=16, facecolors="none", edgecolors=NEGATIVE, linewidths=0.6, zorder=5
+    )
     field.scatter(*points[~reached].T, s=7, color=CONTROL, lw=0, zorder=3)
-    field.scatter(*points[reached].T, s=8, c=distance[reached], cmap=FIELD_RAMP, vmin=0.0,
-                  vmax=float(distance[reached].max()), lw=0, zorder=3)
+    field.scatter(
+        *points[reached].T,
+        s=8,
+        c=distance[reached],
+        cmap=FIELD_RAMP,
+        vmin=0.0,
+        vmax=float(distance[reached].max()),
+        lw=0,
+        zorder=3,
+    )
     edges_1d = np.arange(0.0, SIDE + 1.0, 1.0)
-    reached_cells = np.isfinite(level)  # shade by -d: blue at the goal, fading with distance; red = penalty
+    reached_cells = np.isfinite(
+        level
+    )  # shade by -d: blue at the goal, fading with distance; red = penalty
     shade = np.where(reached_cells, 1.0 - level / level[reached_cells].max(), -1.0)
-    reward.pcolormesh(edges_1d, edges_1d, shade, cmap=REWARD_RAMP, vmin=-1.0, vmax=1.0,
-                      shading="flat", alpha=0.45, lw=0, zorder=1)
+    reward.pcolormesh(
+        edges_1d,
+        edges_1d,
+        shade,
+        cmap=REWARD_RAMP,
+        vmin=-1.0,
+        vmax=1.0,
+        shading="flat",
+        alpha=0.45,
+        lw=0,
+        zorder=1,
+    )
     grid_x, grid_y = np.meshgrid(np.arange(0.5, SIDE, 1.0), np.arange(0.5, SIDE, 1.0))
     sub = (slice(1, None, 3), slice(1, None, 3))
     moving = np.abs(heading[sub]).sum(axis=-1) > 0  # no arrow where no step pays
-    reward.quiver(grid_x[sub][moving], grid_y[sub][moving], heading[sub][moving, 0],
-                  heading[sub][moving, 1], color=INK, angles="xy", scale_units="xy", scale=0.45, width=0.012,
-                  headwidth=3.5, headlength=3.5, headaxislength=3.2, zorder=5)
+    reward.quiver(
+        grid_x[sub][moving],
+        grid_y[sub][moving],
+        heading[sub][moving, 0],
+        heading[sub][moving, 1],
+        color=INK,
+        angles="xy",
+        scale_units="xy",
+        scale=0.45,
+        width=0.012,
+        headwidth=3.5,
+        headlength=3.5,
+        headaxislength=3.2,
+        zorder=5,
+    )
     return save(figure, path)
 
 

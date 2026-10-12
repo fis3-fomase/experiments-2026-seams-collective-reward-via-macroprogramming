@@ -32,8 +32,16 @@ MUTED = "#6e6e6e"
 GRID = "#dcdcdc"
 AXIS = "#9a9a9a"
 
-CATEGORICAL = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7",
-               "#e34948")
+CATEGORICAL = (
+    "#2a78d6",
+    "#eb6834",
+    "#1baf7a",
+    "#eda100",
+    "#e87ba4",
+    "#008300",
+    "#4a3aa7",
+    "#e34948",
+)
 """Eight hues in a fixed order. The order is the accessibility mechanism, not decoration: it was
 chosen so that every *adjacent* pair stays separable under deuteranopia, protanopia and
 tritanopia, which is the pairlist that matters for lines and bars. Assign slots in order and never
@@ -96,8 +104,13 @@ def use_report_style() -> None:
             # because it is a TrueType Times clone: URW's Nimbus Roman is CFF-flavoured OpenType,
             # which matplotlib embeds under a TrueType descriptor, and checkers (poppler, IEEE
             # PDF eXpress) flag that mismatch. The rest are fallbacks.
-            "font.serif": ["Liberation Serif", "Tinos", "Times New Roman", "Nimbus Roman",
-                           "DejaVu Serif"],
+            "font.serif": [
+                "Liberation Serif",
+                "Tinos",
+                "Times New Roman",
+                "Nimbus Roman",
+                "DejaVu Serif",
+            ],
             "mathtext.fontset": "stix",
             "font.size": 9,
             "figure.facecolor": SURFACE,
@@ -107,7 +120,7 @@ def use_report_style() -> None:
             "axes.labelcolor": INK,
             "axes.titlecolor": INK,
             "axes.titlesize": 9,
-            "axes.titleweight": "normal",   # bold inside a figure reads as a heading, not a label
+            "axes.titleweight": "normal",  # bold inside a figure reads as a heading, not a label
             "axes.titlelocation": "left",
             "axes.titlepad": 3.0,
             "axes.labelsize": 9,
@@ -116,7 +129,7 @@ def use_report_style() -> None:
             "axes.axisbelow": True,
             "grid.color": GRID,
             "grid.linewidth": 0.4,
-            "grid.linestyle": "-",          # dashed grids read as thresholds; these are just grids
+            "grid.linestyle": "-",  # dashed grids read as thresholds; these are just grids
             "xtick.color": MUTED,
             "ytick.color": MUTED,
             "xtick.labelcolor": INK_SOFT,

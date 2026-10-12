@@ -13,9 +13,7 @@ from swarm_rl.rl.base import ActionSample, AgentLearner
 class RandomLearner(AgentLearner):
     """Uniform random velocity commands; stores nothing, learns nothing."""
 
-    def __init__(
-        self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int
-    ) -> None:
+    def __init__(self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int) -> None:
         self.agent_id = agent_id
         self.obs_dim = len(features)
         self.config = config

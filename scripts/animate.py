@@ -17,14 +17,22 @@ from pathlib import Path
 from swarm_rl.viz.animate import animate_run
 
 README_CLIPS = {
-    "swarm-arrives": ("radius_sweep/communication_radius=15_agents=150",
-                      "150 agents, radius 15: the field percolates and the swarm arrives"),
-    "swarm-stranded": ("radius_sweep/communication_radius=5_agents=150",
-                       "the same swarm at radius 5: the field never arrives, so neither does it"),
-    "moving-goal": ("moving_goal/communication_radius=15_agents=300",
-                    "300 agents tracking a goal that starts drifting at step 1000"),
-    "obstacles": ("obstacles/communication_radius=20_agents=300",
-                  "300 agents in the S-corridor, where the estimate becomes a geodesic"),
+    "swarm-arrives": (
+        "radius_sweep/communication_radius=15_agents=150",
+        "150 agents, radius 15: the field percolates and the swarm arrives",
+    ),
+    "swarm-stranded": (
+        "radius_sweep/communication_radius=5_agents=150",
+        "the same swarm at radius 5: the field never arrives, so neither does it",
+    ),
+    "moving-goal": (
+        "moving_goal/communication_radius=15_agents=300",
+        "300 agents tracking a goal that starts drifting at step 1000",
+    ),
+    "obstacles": (
+        "obstacles/communication_radius=20_agents=300",
+        "300 agents in the S-corridor, where the estimate becomes a geodesic",
+    ),
 }
 """The four clips the README embeds: it works, it fails, it follows, it goes around."""
 
@@ -34,8 +42,11 @@ def main() -> None:
     parser.add_argument("run", nargs="?", help="a run directory containing snapshots.npz")
     parser.add_argument("--out", default=None, help="output path; .gif or .mp4")
     parser.add_argument("--fps", type=int, default=12)
-    parser.add_argument("--readme", action="store_true",
-                        help="render the README clips from runs/campaign into docs/media/")
+    parser.add_argument(
+        "--readme",
+        action="store_true",
+        help="render the README clips from runs/campaign into docs/media/",
+    )
     parser.add_argument("--campaign", default="runs/campaign")
     parser.add_argument("--media", default="docs/media")
     args = parser.parse_args()

@@ -1,5 +1,4 @@
-"""The learned-communication baseline: one shared graph network over the communication graph.
-"""
+"""The learned-communication baseline: one shared graph network over the communication graph."""
 
 from __future__ import annotations
 
@@ -34,8 +33,7 @@ class SharedPolicyStub(AgentLearner):
 
 
 class GraphQNet(nn.Module):
-    """Two rounds of message passing over the communication graph, then per-agent Q values.
-    """
+    """Two rounds of message passing over the communication graph, then per-agent Q values."""
 
     def __init__(self, obs_dim: int, hidden: int, layers: int = 2) -> None:
         super().__init__()
@@ -54,15 +52,16 @@ class GraphQNet(nn.Module):
         h = torch.relu(self.encode(obs))
         for gate, mix in zip(self.gate, self.mix, strict=True):
             neighbour_mean = weights @ h
-            g = torch.tanh(gate(h))                                    # (B, n, k)
+            g = torch.tanh(gate(h))  # (B, n, k)
             moments = weights @ torch.cat([g, _outer(g, positions)], dim=-1)
             bearings = moments[..., DIRECTION_CHANNELS:].unflatten(-1, (DIRECTION_CHANNELS, 2))
             bearings = bearings - moments[..., :DIRECTION_CHANNELS].unsqueeze(-1) * (
                 positions.unsqueeze(-2)
             )
             h = torch.relu(
-                mix(torch.cat([h, neighbour_mean, neighbour_mean - h,
-                               bearings.flatten(-2)], dim=-1))
+                mix(
+                    torch.cat([h, neighbour_mean, neighbour_mean - h, bearings.flatten(-2)], dim=-1)
+                )
             )
         return self.head(h)
 
@@ -73,8 +72,7 @@ def _outer(gates: torch.Tensor, positions: torch.Tensor) -> torch.Tensor:
 
 
 class GraphDQNPool:
-    """A ``LearnerPool`` backed by one shared ``GraphQNet``: CTDE with parameter sharing.
-    """
+    """A ``LearnerPool`` backed by one shared ``GraphQNet``: CTDE with parameter sharing."""
 
     def __init__(self, model: Any, config: RLConfig) -> None:
         self.model = model
@@ -83,7 +81,7 @@ class GraphDQNPool:
         self.radius = float(model.config.simulation.communication_radius)
         torch.manual_seed(model.config.seed)
 
-        # `hidden` doubles as the depth: each entry is one message-passing layer, and a layer is one hop 
+        # `hidden` doubles as the depth: each entry is one message-passing layer, and a layer is one hop
         hidden = int(config.hidden[0]) if config.hidden else 64
         layers = max(1, len(config.hidden) or 2)
         self.net = GraphQNet(model.obs_dim, hidden, layers)
@@ -131,8 +129,7 @@ class GraphDQNPool:
     def observe_all(
         self, transitions: Sequence[tuple[int, np.ndarray, ActionSample, float, np.ndarray, bool]]
     ) -> None:
-        """Close the pending step: the rewards that just arrived belong to the last actions.
-        """
+        """Close the pending step: the rewards that just arrived belong to the last actions."""
         if self._pending is None or not transitions or self.config.frozen:
             return
         rewards = {agent_id: reward for agent_id, _, _, reward, _, _ in transitions}

@@ -22,6 +22,8 @@ from swarm_rl.simulation import SwarmModel
 
 SQRT2 = float(np.sqrt(2.0))
 CONFIGS = Path(__file__).resolve().parents[3] / "configs"
+
+
 def _scenarios() -> list[str]:
     """Every config file the dashboard can actually load.
 
@@ -85,8 +87,10 @@ class DashboardModel(SwarmModel):
             # One slider, fixed diagonal heading: the goal starts in the top-right corner,
             # so drifting back toward the middle is what the swarm has to track.
             simulation["goal_drift_after"] = int(goal_drift_after)
-            simulation["goal_drift_velocity"] = (-float(goal_drift_speed) / SQRT2,
-                                                 -float(goal_drift_speed) / SQRT2)
+            simulation["goal_drift_velocity"] = (
+                -float(goal_drift_speed) / SQRT2,
+                -float(goal_drift_speed) / SQRT2,
+            )
         config = Config.from_yaml(CONFIGS / f"{scenario_file}.yaml").with_overrides(
             seed=int(seed),
             simulation=simulation,
@@ -122,9 +126,7 @@ def SwarmSpace(model: SwarmModel):
     environment = model.environment
 
     positions = np.array([agent.position for agent in model.swarm])
-    estimates = np.array(
-        [agent.field.distance if agent.field else np.inf for agent in model.swarm]
-    )
+    estimates = np.array([agent.field.distance if agent.field else np.inf for agent in model.swarm])
     sources = np.array([bool(agent.field and agent.field.is_source) for agent in model.swarm])
     obstructed = np.array(
         [bool(agent.field and agent.field.is_obstructed) for agent in model.swarm]
@@ -134,12 +136,24 @@ def SwarmSpace(model: SwarmModel):
     for x_min, y_min, x_max, y_max in environment.obstacles:
         # The band an agent can feel the wall from, drawn around the wall itself.
         axis.add_patch(
-            Rectangle((x_min - reach, y_min - reach), x_max - x_min + 2 * reach,
-                      y_max - y_min + 2 * reach, facecolor="0.85", edgecolor="none", zorder=0)
+            Rectangle(
+                (x_min - reach, y_min - reach),
+                x_max - x_min + 2 * reach,
+                y_max - y_min + 2 * reach,
+                facecolor="0.85",
+                edgecolor="none",
+                zorder=0,
+            )
         )
         axis.add_patch(
-            Rectangle((x_min, y_min), x_max - x_min, y_max - y_min, facecolor="0.55",
-                      edgecolor="0.3", zorder=1)
+            Rectangle(
+                (x_min, y_min),
+                x_max - x_min,
+                y_max - y_min,
+                facecolor="0.55",
+                edgecolor="0.3",
+                zorder=1,
+            )
         )
 
     finite = estimates[np.isfinite(estimates)]
@@ -149,22 +163,46 @@ def SwarmSpace(model: SwarmModel):
     reached = np.isfinite(estimates)
 
     if (~reached & ~obstructed).any():
-        axis.scatter(positions[~reached & ~obstructed, 0], positions[~reached & ~obstructed, 1],
-                     s=26, color="lightgrey",
-                     label="not reached by the field")
+        axis.scatter(
+            positions[~reached & ~obstructed, 0],
+            positions[~reached & ~obstructed, 1],
+            s=26,
+            color="lightgrey",
+            label="not reached by the field",
+        )
     scatter = None
     if reached.any():
-        scatter = axis.scatter(positions[reached, 0], positions[reached, 1],
-                               c=estimates[reached], cmap="viridis_r", vmin=0.0,
-                               vmax=max(vmax, 1e-6), s=30)
+        scatter = axis.scatter(
+            positions[reached, 0],
+            positions[reached, 1],
+            c=estimates[reached],
+            cmap="viridis_r",
+            vmin=0.0,
+            vmax=max(vmax, 1e-6),
+            s=30,
+        )
     if obstructed.any():
         # Obstructed agents are unreached too, but for a different reason: they branched out of the
         # field themselves. Drawn apart so the two are not confused.
-        axis.scatter(positions[obstructed, 0], positions[obstructed, 1], s=45, marker="x",
-                     color="0.25", linewidths=1.2, label="against an obstacle (branched out)")
+        axis.scatter(
+            positions[obstructed, 0],
+            positions[obstructed, 1],
+            s=45,
+            marker="x",
+            color="0.25",
+            linewidths=1.2,
+            label="against an obstacle (branched out)",
+        )
     if sources.any():
-        axis.scatter(positions[sources, 0], positions[sources, 1], s=95, facecolors="none",
-                     edgecolors="red", linewidths=1.6, label="senses the goal (source)")
+        axis.scatter(
+            positions[sources, 0],
+            positions[sources, 1],
+            s=95,
+            facecolors="none",
+            edgecolors="red",
+            linewidths=1.6,
+            label="senses the goal (source)",
+        )
     axis.scatter(*environment.goal, marker="*", s=300, color="crimson", label="goal", zorder=5)
 
     axis.set_xlim(0, environment.width)
@@ -188,10 +226,17 @@ def SwarmSpace(model: SwarmModel):
 
 
 PANELS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
-    ("Distance to goal", (("true_distance_mean", "true (ground truth)"),
-                          ("field_estimate_mean", "Phyelds estimate"))),
-    ("Agents & sources", (("agents_near_goal", "near the goal"),
-                          ("n_sources", "sensing the goal"))),
+    (
+        "Distance to goal",
+        (
+            ("true_distance_mean", "true (ground truth)"),
+            ("field_estimate_mean", "Phyelds estimate"),
+        ),
+    ),
+    (
+        "Agents & sources",
+        (("agents_near_goal", "near the goal"), ("n_sources", "sensing the goal")),
+    ),
     ("Reward (from the field)", (("reward_mean", "mean reward"),)),
 )
 
@@ -254,13 +299,22 @@ def MeanQTable(model: SwarmModel):
     for row in range(shown.shape[0]):
         best = int(shown[row].argmax())
         for column in range(shown.shape[1]):
-            axis.text(column, row, f"{shown[row, column]:+.2f}", ha="center", va="center",
-                      fontsize=7, fontweight="bold" if column == best else "normal")
+            axis.text(
+                column,
+                row,
+                f"{shown[row, column]:+.2f}",
+                ha="center",
+                va="center",
+                fontsize=7,
+                fontweight="bold" if column == best else "normal",
+            )
 
     axis.set_xticks(range(len(ACTION_NAMES)), ACTION_NAMES, fontsize=7)
-    axis.set_yticks(range(len(rows)),
-                    [_state_label(learners[0], model.features, index) for index in rows],
-                    fontsize=7)
+    axis.set_yticks(
+        range(len(rows)),
+        [_state_label(learners[0], model.features, index) for index in rows],
+        fontsize=7,
+    )
     axis.set_title(
         f"Mean Q over {len(learners)} learners  |  "
         f"{visited.size}/{table.shape[0]} states visited  |  greedy action in bold",
@@ -287,8 +341,10 @@ def LearningTrace(model: SwarmModel):
     figure = Figure(figsize=(5.5, 2.6), layout="constrained")
     axis = figure.subplots()
     frame = model.datacollector.get_model_vars_dataframe()
-    for column, label, colour in (("exploration", "epsilon", "tab:orange"),
-                                  ("loss_q", "|TD error|", "tab:blue")):
+    for column, label, colour in (
+        ("exploration", "epsilon", "tab:orange"),
+        ("loss_q", "|TD error|", "tab:blue"),
+    ):
         if column in frame and frame[column].notna().any():
             values = frame[column].dropna()
             axis.plot(values.index, values.to_numpy(), label=label, linewidth=1.3, color=colour)
@@ -320,12 +376,15 @@ model_params = {
     # it becomes an override; press Reset and the model is rebuilt from the file plus whatever
     # you moved. Labels stay short so they fit on one line next to the slider.
     "agents": Slider("Agents (-1 = auto)", value=-1, min=-1, max=150, step=1),
-    "communication_radius": Slider("Comm. radius (-1 = auto)", value=-1.0,
-                                   min=-1.0, max=30.0, step=1.0, dtype=float),
-    "goal_sensing_radius": Slider("Goal radius (-1 = auto)", value=-1.0,
-                                  min=-1.0, max=40.0, step=1.0, dtype=float),
-    "obstacle_sensing_radius": Slider("Obstacle radius (-1 = auto)",
-                                      value=-1.0, min=-1.0, max=15.0, step=1.0, dtype=float),
+    "communication_radius": Slider(
+        "Comm. radius (-1 = auto)", value=-1.0, min=-1.0, max=30.0, step=1.0, dtype=float
+    ),
+    "goal_sensing_radius": Slider(
+        "Goal radius (-1 = auto)", value=-1.0, min=-1.0, max=40.0, step=1.0, dtype=float
+    ),
+    "obstacle_sensing_radius": Slider(
+        "Obstacle radius (-1 = auto)", value=-1.0, min=-1.0, max=15.0, step=1.0, dtype=float
+    ),
     "algorithm": {
         "type": "Select",
         "label": "Learner",
@@ -339,23 +398,19 @@ model_params = {
         "values": ["delta", "neg_distance"],
     },
     # -1 keeps the scenario's own value here too; 0 pins the goal in place.
-    "goal_drift_after": Slider("Drift start (-1 auto, 0 off)",
-                               value=-1, min=-1, max=400, step=1),
-    "goal_drift_speed": Slider("Drift speed", value=0.05, min=0.0, max=0.5, step=0.05,
-                               dtype=float),
-    "eps_init": Slider("Epsilon start", value=1.0, min=0.0, max=1.0, step=0.05,
-                       dtype=float),
-    "eps_end": Slider("Epsilon floor", value=0.05, min=0.0, max=1.0, step=0.05,
-                      dtype=float),
-    "tabular_lr": Slider("Alpha (tabular step size)", value=0.1, min=0.01, max=1.0, step=0.01,
-                         dtype=float),
+    "goal_drift_after": Slider("Drift start (-1 auto, 0 off)", value=-1, min=-1, max=400, step=1),
+    "goal_drift_speed": Slider("Drift speed", value=0.05, min=0.0, max=0.5, step=0.05, dtype=float),
+    "eps_init": Slider("Epsilon start", value=1.0, min=0.0, max=1.0, step=0.05, dtype=float),
+    "eps_end": Slider("Epsilon floor", value=0.05, min=0.0, max=1.0, step=0.05, dtype=float),
+    "tabular_lr": Slider(
+        "Alpha (tabular step size)", value=0.1, min=0.01, max=1.0, step=0.01, dtype=float
+    ),
     "seed": Slider("Seed", value=42, min=0, max=100, step=1),
 }
 
 page = SolaraViz(
     DashboardModel(),
-    components=[(SwarmSpace, 0), (FieldMetrics, 0),
-                (MeanQTable, 1), (LearningTrace, 1)],
+    components=[(SwarmSpace, 0), (FieldMetrics, 0), (MeanQTable, 1), (LearningTrace, 1)],
     model_params=model_params,
     name="Swarm RL on a Phyelds field",
 )

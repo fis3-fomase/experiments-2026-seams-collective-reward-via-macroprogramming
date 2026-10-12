@@ -18,8 +18,11 @@ PANELS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("Distance to goal (ground truth)", ("true_distance_mean", "true_distance_median"), "distance"),
     ("Phyelds estimate vs. truth", ("field_estimate_mean", "field_estimate_error"), "distance"),
     ("Agents near the goal", ("agents_in_goal_region", "agents_near_goal"), "agents"),
-    ("Connectivity & wall pile-up", ("mean_degree", "connected_components", "boundary_pinned"),
-     "count / fraction"),
+    (
+        "Connectivity & wall pile-up",
+        ("mean_degree", "connected_components", "boundary_pinned"),
+        "count / fraction",
+    ),
     ("Field coverage", ("field_coverage", "n_sources"), "fraction / count"),
     ("Reward (from the field)", ("reward_mean",), "reward"),
     ("Losses", ("loss_actor", "loss_qvalue", "loss_q"), "loss"),
@@ -52,8 +55,14 @@ def plot_run(run_dir: str | Path, output: str | Path | None = None) -> Path:
             if series.empty:
                 continue
             marker = "o" if len(series) < len(frame) // 4 else None
-            axis.plot(series["step"], series[column], label=column, linewidth=1.2,
-                      marker=marker, markersize=2.5)
+            axis.plot(
+                series["step"],
+                series[column],
+                label=column,
+                linewidth=1.2,
+                marker=marker,
+                markersize=2.5,
+            )
             drawn = True
         axis.set_title(title)
         axis.set_xlabel("simulation step")
@@ -76,15 +85,20 @@ def compare_runs(
     columns: tuple[str, ...] = ("true_distance_mean", "agents_in_goal_region", "reward_mean"),
 ) -> Path:
     """Overlay several runs -- this is how learning is distinguished from the field's own effect."""
-    figure, axes = plt.subplots(1, len(columns), figsize=(5.5 * len(columns), 4.2),
-                                constrained_layout=True)
+    figure, axes = plt.subplots(
+        1, len(columns), figsize=(5.5 * len(columns), 4.2), constrained_layout=True
+    )
     axes = [axes] if len(columns) == 1 else list(axes)
     for label, run_dir in runs.items():
         frame = load_run(run_dir)
         for axis, column in zip(axes, columns, strict=True):
             if column in frame:
-                axis.plot(frame["step"], frame[column].rolling(25, min_periods=1).mean(),
-                          label=label, linewidth=1.4)
+                axis.plot(
+                    frame["step"],
+                    frame[column].rolling(25, min_periods=1).mean(),
+                    label=label,
+                    linewidth=1.4,
+                )
     for axis, column in zip(axes, columns, strict=True):
         axis.set_title(column)
         axis.set_xlabel("simulation step")

@@ -80,7 +80,7 @@ through **one channel only: the reward**.
 
 ```python
 set_previous, previous = remember(estimate)
-delta = previous_value - estimate       # r(t) = d(t-1) - d(t)
+delta = previous_value - estimate  # r(t) = d(t-1) - d(t)
 set_previous(estimate)
 ```
 

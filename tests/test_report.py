@@ -20,8 +20,7 @@ def test_confidence_interval_is_over_seeds_and_collapses_for_one():
 
 
 def _drifting_run(tmp_path, errors: list[float], drift_at: int = 3):
-    (tmp_path / "config.json").write_text(
-        f'{{"simulation": {{"goal_drift_after": {drift_at}}}}}')
+    (tmp_path / "config.json").write_text(f'{{"simulation": {{"goal_drift_after": {drift_at}}}}}')
     frame = pd.DataFrame({"step": np.arange(1, len(errors) + 1), "true_distance_mean": errors})
     return frame, {"dir": str(tmp_path), "drifting": 1}
 

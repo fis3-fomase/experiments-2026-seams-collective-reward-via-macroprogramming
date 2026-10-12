@@ -1,6 +1,5 @@
 """Mesa <-> Phyelds bridge driving synchronous per-round aggregate computation."""
 
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
@@ -21,7 +20,7 @@ class MesaNodeContext(NodeContext):
 
 
 class AggregateRuntime:
-    """Runs one round of an aggregate program for every node, keeping per-node field state.    """
+    """Runs one round of an aggregate program for every node, keeping per-node field state."""
 
     def __init__(self, program: Callable[[], Any] = goal_gradient) -> None:
         self.program = program

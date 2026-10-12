@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Run one experiment: a swarm learning online from a distributed Phyelds field.
 
-    uv run python scripts/run.py --config configs/default.yaml
-    uv run python scripts/run.py --config configs/random_baseline.yaml --steps 500
+uv run python scripts/run.py --config configs/default.yaml
+uv run python scripts/run.py --config configs/random_baseline.yaml --steps 500
 """
 
 from __future__ import annotations
@@ -75,7 +75,9 @@ def main() -> None:
         config, out_dir, progress_every=0 if args.quiet else config.logging.log_every
     )
     if not args.quiet:
-        print(f"done in {summary['seconds']:.1f}s ({summary['ms_per_step']:.1f} ms/step) -> {out_dir}")
+        print(
+            f"done in {summary['seconds']:.1f}s ({summary['ms_per_step']:.1f} ms/step) -> {out_dir}"
+        )
 
 
 if __name__ == "__main__":

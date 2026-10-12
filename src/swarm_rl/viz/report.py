@@ -49,18 +49,20 @@ def load_manifest(root: str | Path) -> pd.DataFrame:
         if not (run_dir / "metrics.csv").exists():
             continue
         config = json.loads(config_path.read_text())
-        rows.append({
-            "group": run_dir.parent.parent.name,
-            "case": run_dir.parent.name,
-            "seed": int(run_dir.name.removeprefix("seed")),
-            "dir": str(run_dir),
-            "agents": config["simulation"]["agents"],
-            "communication_radius": config["simulation"]["communication_radius"],
-            "algorithm": config["rl"]["algorithm"],
-            "reward_kind": config["reward"]["kind"],
-            "drifting": int(bool(config["simulation"]["goal_drift_after"])),
-            "status": "ok",
-        })
+        rows.append(
+            {
+                "group": run_dir.parent.parent.name,
+                "case": run_dir.parent.name,
+                "seed": int(run_dir.name.removeprefix("seed")),
+                "dir": str(run_dir),
+                "agents": config["simulation"]["agents"],
+                "communication_radius": config["simulation"]["communication_radius"],
+                "algorithm": config["rl"]["algorithm"],
+                "reward_kind": config["reward"]["kind"],
+                "drifting": int(bool(config["simulation"]["goal_drift_after"])),
+                "status": "ok",
+            }
+        )
     if not rows:
         raise FileNotFoundError(f"no finished runs under {root}")
     return pd.DataFrame(rows)
@@ -80,11 +82,25 @@ def summarise_campaign(root: str | Path, *, refresh: bool = False) -> pd.DataFra
             continue
         agents = float(record["agents"])
         tail, head = frame.tail(FINAL_WINDOW), frame.head(START_WINDOW)
-        row = {key: record[key] for key in
-               ("group", "case", "seed", "dir", "agents", "communication_radius",
-                "algorithm", "reward_kind", "drifting")}
-        row |= {f"final_{column}": float(tail[column].mean())
-                for column in CURVE_COLUMNS if column in frame}
+        row = {
+            key: record[key]
+            for key in (
+                "group",
+                "case",
+                "seed",
+                "dir",
+                "agents",
+                "communication_radius",
+                "algorithm",
+                "reward_kind",
+                "drifting",
+            )
+        }
+        row |= {
+            f"final_{column}": float(tail[column].mean())
+            for column in CURVE_COLUMNS
+            if column in frame
+        }
         row |= {
             "steps": float(len(frame)),
             "start_true_distance": float(head["true_distance_mean"].mean()),
@@ -138,8 +154,13 @@ def _adaptivity(frame: pd.DataFrame, record: dict) -> dict[str, float]:
     }
 
 
-def load_curves(root: str | Path, groups: list[str], *, every: int = 10,
-                columns: tuple[str, ...] = CURVE_COLUMNS) -> pd.DataFrame:
+def load_curves(
+    root: str | Path,
+    groups: list[str],
+    *,
+    every: int = 10,
+    columns: tuple[str, ...] = CURVE_COLUMNS,
+) -> pd.DataFrame:
     """Down-sampled per-step series for the runs of some groups, in long form."""
     manifest = load_manifest(root)
     manifest = manifest[manifest["group"].isin(groups)]
@@ -151,8 +172,16 @@ def load_curves(root: str | Path, groups: list[str], *, every: int = 10,
         keep = ["step", *[c for c in columns if c in frame]]
         frame = frame[keep].iloc[::every].copy()
         frame["near_fraction"] = frame["agents_near_goal"] / float(record["agents"])
-        for key in ("group", "case", "seed", "agents", "communication_radius", "algorithm",
-                    "reward_kind", "drifting"):
+        for key in (
+            "group",
+            "case",
+            "seed",
+            "agents",
+            "communication_radius",
+            "algorithm",
+            "reward_kind",
+            "drifting",
+        ):
             frame[key] = record[key]
         frames.append(frame)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
@@ -161,8 +190,9 @@ def load_curves(root: str | Path, groups: list[str], *, every: int = 10,
 # -- aggregation ---------------------------------------------------------------------------------
 
 
-def with_ci(frame: pd.DataFrame, by: list[str], value: str,
-            bounds: tuple[float, float] | None = None) -> pd.DataFrame:
+def with_ci(
+    frame: pd.DataFrame, by: list[str], value: str, bounds: tuple[float, float] | None = None
+) -> pd.DataFrame:
     """Mean and a 95 % interval over seeds. Student-t, because a cell holds three to five of them.
 
     ``bounds`` clips the interval to the range the quantity can actually take: a fraction of the
@@ -173,7 +203,8 @@ def with_ci(frame: pd.DataFrame, by: list[str], value: str,
     half = np.where(
         out["count"] > 1,
         stats.t.ppf(0.975, np.maximum(out["count"] - 1, 1))
-        * out["std"].fillna(0.0) / np.sqrt(out["count"]),
+        * out["std"].fillna(0.0)
+        / np.sqrt(out["count"]),
         0.0,
     )
     out["lo"], out["hi"] = out["mean"] - half, out["mean"] + half
@@ -193,17 +224,26 @@ def tex(text: str) -> str:
     return text
 
 
-def latex_table(frame: pd.DataFrame, caption: str, label: str, *, wide: bool = False,
-                column_format: str | None = None) -> str:
+def latex_table(
+    frame: pd.DataFrame,
+    caption: str,
+    label: str,
+    *,
+    wide: bool = False,
+    column_format: str | None = None,
+) -> str:
     """A booktabs table, ready to ``\\input``. pandas already ships the emitter.
 
     Nothing is escaped on the way out: the frames handed here carry deliberate maths
     (``$\\pm$``, ``$\\Delta$``), and label text goes through ``tex`` when it is built.
     """
-    body = (frame.style.hide(axis="index")
-            .format(na_rep="--", precision=3)
-            .to_latex(hrules=True,
-                      column_format=column_format or "l" + "r" * (frame.shape[1] - 1)))
+    body = (
+        frame.style.hide(axis="index")
+        .format(na_rep="--", precision=3)
+        .to_latex(hrules=True, column_format=column_format or "l" + "r" * (frame.shape[1] - 1))
+    )
     environment = "table*" if wide else "table"
-    return (f"\\begin{{{environment}}}[t]\n\\centering\n\\caption{{{caption}}}\n"
-            f"\\label{{{label}}}\n{body}\\end{{{environment}}}\n")
+    return (
+        f"\\begin{{{environment}}}[t]\n\\centering\n\\caption{{{caption}}}\n"
+        f"\\label{{{label}}}\n{body}\\end{{{environment}}}\n"
+    )

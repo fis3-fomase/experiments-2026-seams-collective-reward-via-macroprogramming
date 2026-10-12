@@ -1,6 +1,5 @@
 """Observation vector construction from local agent sensing and Phyelds field output."""
 
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -144,8 +143,7 @@ def _local_variation(field: FieldOutput, phyelds: PhyeldsConfig) -> float:
 
 
 def _neighbour_rank(field: FieldOutput) -> float:
-    """Fraction of the neighbours we are closer to the goal than -- ordinal, no absolute scale.
-    """
+    """Fraction of the neighbours we are closer to the goal than -- ordinal, no absolute scale."""
     finite = [value for value in field.neighbour_distances.values() if np.isfinite(value)]
     if not finite or not field.is_connected:
         return 0.5
@@ -153,7 +151,7 @@ def _neighbour_rank(field: FieldOutput) -> float:
 
 
 def _descent_hint(view: LocalView, field: FieldOutput) -> tuple[float, float]:
-    """Unit vector toward the neighbour reporting the lowest field value.    """
+    """Unit vector toward the neighbour reporting the lowest field value."""
     best_id, best_value = None, np.inf
     for neighbour_id, value in field.neighbour_distances.items():
         if np.isfinite(value) and value < best_value:

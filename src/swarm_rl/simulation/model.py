@@ -287,9 +287,11 @@ class SwarmModel(Model):
         q_every = self.config.logging.q_snapshot_every
         if q_every and self.steps % q_every == 0 and hasattr(self.swarm[0].learner, "q_table"):
             # Shared tables are the same object for every agent, so store one row in that case.
-            learners = [self.swarm[0].learner] if self.config.rl.parameter_sharing else [
-                agent.learner for agent in self.swarm
-            ]
+            learners = (
+                [self.swarm[0].learner]
+                if self.config.rl.parameter_sharing
+                else [agent.learner for agent in self.swarm]
+            )
             self.q_snapshots.append(
                 {
                     "step": self.steps,

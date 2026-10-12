@@ -57,8 +57,17 @@ def test_learners_improve_on_a_separable_task(algorithm: str):
     separates these within a few hundred online steps.
     """
     features = feature_names(ObservationConfig())
-    config = _config(algorithm, warmup_steps=32, batch_size=32, annealing_num_steps=200,
-                     lr=5e-3, lr_actor=3e-3, lr_critic=3e-3, tabular_lr=0.3, gamma=0.0)
+    config = _config(
+        algorithm,
+        warmup_steps=32,
+        batch_size=32,
+        annealing_num_steps=200,
+        lr=5e-3,
+        lr_actor=3e-3,
+        lr_critic=3e-3,
+        tabular_lr=0.3,
+        gamma=0.0,
+    )
     learner = make_learner(0, features, config, seed=0)
 
     east = np.zeros(len(features), dtype=np.float32)
@@ -89,9 +98,7 @@ def test_learners_are_independent():
     config = _config("td3")
     learners = [make_learner(i, FEATURES, config, seed=0) for i in range(3)]
 
-    parameter_ids = [
-        {id(p) for p in learner.loss.parameters()} for learner in learners
-    ]
+    parameter_ids = [{id(p) for p in learner.loss.parameters()} for learner in learners]
     assert parameter_ids[0].isdisjoint(parameter_ids[1])
     assert parameter_ids[0].isdisjoint(parameter_ids[2])
     assert len({id(learner.buffer) for learner in learners}) == 3

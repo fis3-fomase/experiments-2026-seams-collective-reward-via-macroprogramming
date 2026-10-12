@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Plot and summarise finished runs.
 
-    uv run python scripts/evaluate.py runs/td3-main
-    uv run python scripts/evaluate.py runs/td3-main runs/random-main --compare runs/compare.png
+uv run python scripts/evaluate.py runs/td3-main
+uv run python scripts/evaluate.py runs/td3-main runs/random-main --compare runs/compare.png
 """
 
 from __future__ import annotations

@@ -1,5 +1,4 @@
-"""Distributed gradient field computation toward a goal via local neighbourhood exchanges.
-"""
+"""Distributed gradient field computation toward a goal via local neighbourhood exchanges."""
 
 from __future__ import annotations
 
@@ -41,8 +40,7 @@ class FieldOutput:
 
 @aggregate
 def goal_gradient(max_estimate: float = float("inf")) -> float:
-    """Distributed distance-to-goal, plus the temporal delta the reward is built from.
-    """
+    """Distributed distance-to-goal, plus the temporal delta the reward is built from."""
     distances = neighbors_distances()
     is_source = bool(sense("goal_detected"))
     # `sense` returns None for a sensor a scenario does not provide, so obstacle-free worlds and

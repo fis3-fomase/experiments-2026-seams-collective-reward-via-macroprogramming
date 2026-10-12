@@ -26,14 +26,22 @@ WRITERS = {".gif": "pillow", ".mp4": "ffmpeg"}
 are offered because the mp4 is a fraction of the size and is the one worth putting in a talk."""
 
 
-def animate_run(run_dir: str | Path, output: str | Path | None = None, fps: int = 12,
-                stride: int = 1, size: float = 4.8, dpi: int = 100) -> Path:
+def animate_run(
+    run_dir: str | Path,
+    output: str | Path | None = None,
+    fps: int = 12,
+    stride: int = 1,
+    size: float = 4.8,
+    dpi: int = 100,
+) -> Path:
     """Render ``snapshots.npz`` to a GIF or an MP4, chosen by the output suffix."""
     run_dir = Path(run_dir)
     destination = Path(output) if output else run_dir / "swarm.gif"
     if destination.suffix not in WRITERS:
-        raise ValueError(f"unsupported animation format {destination.suffix!r}; "
-                         f"expected one of {sorted(WRITERS)}")
+        raise ValueError(
+            f"unsupported animation format {destination.suffix!r}; "
+            f"expected one of {sorted(WRITERS)}"
+        )
 
     data = np.load(run_dir / "snapshots.npz")
     frames = slice(None, None, stride)
@@ -51,8 +59,16 @@ def animate_run(run_dir: str | Path, output: str | Path | None = None, fps: int 
     # agents steering around nothing.
     config = pd.read_json(run_dir / "config.json", typ="series")["simulation"]
     for x_min, y_min, x_max, y_max in config["obstacles"]:
-        axis.add_patch(Rectangle((x_min, y_min), x_max - x_min, y_max - y_min,
-                                 facecolor="#dedcd3", edgecolor="none", zorder=1))
+        axis.add_patch(
+            Rectangle(
+                (x_min, y_min),
+                x_max - x_min,
+                y_max - y_min,
+                facecolor="#dedcd3",
+                edgecolor="none",
+                zorder=1,
+            )
+        )
     axis.set_xlim(0, width)
     axis.set_ylim(0, height)
     axis.set_aspect("equal")
@@ -64,12 +80,30 @@ def animate_run(run_dir: str | Path, output: str | Path | None = None, fps: int 
     # Agents the field never reached are not "very far", they have no information at all, so they
     # get their own grey rather than the dark end of the distance ramp.
     unreached = axis.scatter([], [], s=18, color=CONTROL, lw=0, zorder=2)
-    swarm = axis.scatter(positions[0, :, 0], positions[0, :, 1], c=field[0], cmap=MOTION_RAMP,
-                         vmin=0.0, vmax=vmax, s=20, lw=0, zorder=3)
-    source_dots = axis.scatter([], [], s=46, facecolors="none", edgecolors=NEGATIVE,
-                               linewidths=1.0, zorder=4)
-    goal_dot = axis.scatter([goal[0, 0]], [goal[0, 1]], marker="*", s=160, color=NEGATIVE,
-                            edgecolors="white", linewidths=0.8, zorder=5)
+    swarm = axis.scatter(
+        positions[0, :, 0],
+        positions[0, :, 1],
+        c=field[0],
+        cmap=MOTION_RAMP,
+        vmin=0.0,
+        vmax=vmax,
+        s=20,
+        lw=0,
+        zorder=3,
+    )
+    source_dots = axis.scatter(
+        [], [], s=46, facecolors="none", edgecolors=NEGATIVE, linewidths=1.0, zorder=4
+    )
+    goal_dot = axis.scatter(
+        [goal[0, 0]],
+        [goal[0, 1]],
+        marker="*",
+        s=160,
+        color=NEGATIVE,
+        edgecolors="white",
+        linewidths=0.8,
+        zorder=5,
+    )
     title = axis.set_title("", fontsize=11, color=INK, loc="left")
 
     def draw(index: int):

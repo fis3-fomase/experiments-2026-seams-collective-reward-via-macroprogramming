@@ -1,6 +1,5 @@
 """Independent online DQN over discrete actions using TorchRL."""
 
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -24,9 +23,7 @@ from swarm_rl.rl.discrete_actions import ACTIONS, N_ACTIONS
 class DQNLearner(AgentLearner):
     """One agent's private Q-network, target network, buffer and epsilon schedule."""
 
-    def __init__(
-        self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int
-    ) -> None:
+    def __init__(self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int) -> None:
         self.agent_id = agent_id
         self.obs_dim = len(features)
         self.config = config

@@ -11,11 +11,20 @@ from swarm_rl.simulation import SwarmModel
 
 
 def _model(**overrides) -> SwarmModel:
-    rl = {"algorithm": "gnn_dqn", "hidden": (32,), "warmup_steps": 2, "update_every": 2,
-          "batch_size": 8, "annealing_num_steps": 50}
+    rl = {
+        "algorithm": "gnn_dqn",
+        "hidden": (32,),
+        "warmup_steps": 2,
+        "update_every": 2,
+        "batch_size": 8,
+        "annealing_num_steps": 50,
+    }
     config = Config.from_yaml("configs/campaign_base.yaml").with_overrides(
-        simulation={"agents": 24, "max_steps": 40}, rl=rl | overrides.pop("rl", {}),
-        logging={"snapshot_every": 0, "q_snapshot_every": 0}, **overrides)
+        simulation={"agents": 24, "max_steps": 40},
+        rl=rl | overrides.pop("rl", {}),
+        logging={"snapshot_every": 0, "q_snapshot_every": 0},
+        **overrides,
+    )
     return SwarmModel(config)
 
 
@@ -43,8 +52,9 @@ def test_the_whole_swarm_shares_one_set_of_parameters():
     before = [p.detach().clone() for p in model.pool.net.parameters()]
     for _ in range(12):
         model.step()
-    assert any(not torch.equal(a, b) for a, b in zip(before, model.pool.net.parameters(),
-                                                     strict=True))
+    assert any(
+        not torch.equal(a, b) for a, b in zip(before, model.pool.net.parameters(), strict=True)
+    )
 
 
 def test_positions_enter_only_as_relative_bearings():

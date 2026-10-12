@@ -70,7 +70,11 @@ def test_disconnected_nodes_never_receive_the_field():
         return {"position": positions[node_id], "goal_detected": node_id == 0}
 
     def neighbours_of(node_id: int) -> list[int]:
-        return [j for j in positions if j != node_id and math.dist(positions[j], positions[node_id]) <= 2.0]
+        return [
+            j
+            for j in positions
+            if j != node_id and math.dist(positions[j], positions[node_id]) <= 2.0
+        ]
 
     runtime = AggregateRuntime()
     for _ in range(20):

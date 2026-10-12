@@ -1,6 +1,5 @@
 """Simulation environment defining ground-truth boundaries, goal, and kinematics."""
 
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -49,8 +48,7 @@ class Environment:
         return np.clip(position, [0.0, 0.0], [self.width, self.height])
 
     def drift_goal(self, velocity: np.ndarray) -> np.ndarray:
-        """Move the goal by one step, bouncing off the walls. Returns the (possibly flipped) velocity.
-        """
+        """Move the goal by one step, bouncing off the walls. Returns the (possibly flipped) velocity."""
         target = self.goal + velocity * self.dt
         outside = (target < 0.0) | (target > np.array([self.width, self.height]))
         velocity = np.where(outside, -velocity, velocity)
@@ -68,13 +66,11 @@ class Environment:
         return float(np.hypot(np.maximum(dx, 0.0), np.maximum(dy, 0.0)).min())
 
     def senses_obstacle(self, position: np.ndarray) -> bool:
-        """Local sensing: is an obstacle within reach of our proximity sensor?.
-        """
+        """Local sensing: is an obstacle within reach of our proximity sensor?."""
         return bool(self.clearance(position) <= self.obstacle_sensing_radius)
 
     def occluded_links(self, positions: np.ndarray) -> np.ndarray:
-        """(n, n) mask of links whose straight line crosses an obstacle. Radio does not pass walls.
-        """
+        """(n, n) mask of links whose straight line crosses an obstacle. Radio does not pass walls."""
         n = len(positions)
         if self.obstacles.size == 0 or n == 0:
             return np.zeros((n, n), dtype=bool)
@@ -83,14 +79,15 @@ class Environment:
         inside = np.zeros(points.shape[:3], dtype=bool)
         for x_min, y_min, x_max, y_max in self.obstacles:
             inside |= (
-                (points[..., 0] >= x_min) & (points[..., 0] <= x_max)
-                & (points[..., 1] >= y_min) & (points[..., 1] <= y_max)
+                (points[..., 0] >= x_min)
+                & (points[..., 0] <= x_max)
+                & (points[..., 1] >= y_min)
+                & (points[..., 1] <= y_max)
             )
         return inside.any(axis=0)
 
     def senses_goal(self, position: np.ndarray) -> bool:
-        """Local sensing: is this agent close enough to detect the goal itself?
-        """
+        """Local sensing: is this agent close enough to detect the goal itself?"""
         return bool(np.linalg.norm(position - self.goal) <= self.goal_sensing_radius)
 
     def integrate(self, position: np.ndarray, action: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

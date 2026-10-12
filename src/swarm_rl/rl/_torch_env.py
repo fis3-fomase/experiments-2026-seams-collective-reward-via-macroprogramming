@@ -1,6 +1,5 @@
 """Thread configuration applied before torch import to enforce single-threading."""
 
-
 from __future__ import annotations
 
 import os

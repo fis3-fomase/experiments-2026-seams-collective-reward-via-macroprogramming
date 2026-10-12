@@ -69,8 +69,14 @@ def test_seed_and_step_overrides_win_over_the_file():
 
 
 def test_cost_estimate_grows_with_size_and_radius():
-    cheap = build_config("configs/campaign_base.yaml",
-                         {"simulation.agents": 150, "simulation.communication_radius": 5}, seed=0)
-    dear = build_config("configs/campaign_base.yaml",
-                        {"simulation.agents": 600, "simulation.communication_radius": 30}, seed=0)
+    cheap = build_config(
+        "configs/campaign_base.yaml",
+        {"simulation.agents": 150, "simulation.communication_radius": 5},
+        seed=0,
+    )
+    dear = build_config(
+        "configs/campaign_base.yaml",
+        {"simulation.agents": 600, "simulation.communication_radius": 30},
+        seed=0,
+    )
     assert 0 < estimate_minutes(cheap) < estimate_minutes(dear)

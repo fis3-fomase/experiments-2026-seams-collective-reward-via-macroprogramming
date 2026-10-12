@@ -1,6 +1,5 @@
 """Independent online TD3 implementation for swarm agents using TorchRL."""
 
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -41,9 +40,7 @@ class QNetwork(nn.Module):
 class TD3Learner(AgentLearner):
     """One agent's private actor, twin critics, optimisers, buffer and exploration schedule."""
 
-    def __init__(
-        self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int
-    ) -> None:
+    def __init__(self, agent_id: int, features: Sequence[str], config: RLConfig, seed: int) -> None:
         self.agent_id = agent_id
         self.obs_dim = len(features)
         self.config = config

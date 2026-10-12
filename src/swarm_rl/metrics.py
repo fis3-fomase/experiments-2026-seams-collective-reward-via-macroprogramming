@@ -1,6 +1,5 @@
 """External evaluation metrics computed from ground truth simulation state."""
 
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -34,8 +33,7 @@ def connectivity(adjacency: np.ndarray) -> tuple[int, float]:
 def boundary_pinned_fraction(
     positions: np.ndarray, width: float, height: float, tolerance: float = 0.5
 ) -> float:
-    """Fraction of agents pressed against a wall.
-    """
+    """Fraction of agents pressed against a wall."""
     if positions.size == 0:
         return 0.0
     at_wall = (
@@ -87,7 +85,9 @@ def collective_metrics(
     return metrics
 
 
-def learning_metrics(rewards: Sequence[float], update_metrics: Mapping[str, float]) -> dict[str, float]:
+def learning_metrics(
+    rewards: Sequence[float], update_metrics: Mapping[str, float]
+) -> dict[str, float]:
     """Reward statistics plus whatever the learners reported from their last update."""
     metrics: dict[str, float] = {}
     if rewards:
