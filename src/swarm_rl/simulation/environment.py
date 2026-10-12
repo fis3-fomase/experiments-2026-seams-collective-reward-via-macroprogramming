@@ -8,6 +8,9 @@ import numpy as np
 
 from swarm_rl.config import SimulationConfig
 
+LINK_OCCLUSION_SAMPLES = 5
+"""Points sampled along a radio link, endpoints included, to test whether it crosses a wall."""
+
 
 @dataclass(frozen=True, slots=True)
 class Environment:
@@ -74,7 +77,7 @@ class Environment:
         n = len(positions)
         if self.obstacles.size == 0 or n == 0:
             return np.zeros((n, n), dtype=bool)
-        t = np.linspace(0.0, 1.0, 5).reshape(-1, 1, 1, 1)
+        t = np.linspace(0.0, 1.0, LINK_OCCLUSION_SAMPLES).reshape(-1, 1, 1, 1)
         points = positions[None, :, None, :] * (1.0 - t) + positions[None, None, :, :] * t
         inside = np.zeros(points.shape[:3], dtype=bool)
         for x_min, y_min, x_max, y_max in self.obstacles:

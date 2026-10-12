@@ -23,6 +23,9 @@ from swarm_rl.simulation.agent import SwarmAgent
 from swarm_rl.simulation.collector import StepSafeDataCollector
 from swarm_rl.simulation.environment import Environment
 
+MAX_SPAWN_ATTEMPTS = 100
+"""Redraws allowed for agents spawned inside an obstacle before the layout is declared unusable."""
+
 
 class SwarmModel(Model):
     """mobile agents, one Phyelds field, one independent online learner each."""
@@ -124,7 +127,7 @@ class SwarmModel(Model):
             self.environment.obstacle_sensing_radius,
             self.environment.max_speed * self.environment.dt,
         )
-        for _ in range(100):
+        for _ in range(MAX_SPAWN_ATTEMPTS):
             blocked = np.array([self.environment.clearance(p) <= margin for p in positions])
             if not blocked.any():
                 return positions
