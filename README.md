@@ -76,13 +76,23 @@ through **one channel only: the reward**.
 **Actions.** Five discrete moves: `NORTH`, `SOUTH`, `EAST`, `WEST`, `STAY`
 (`rl/discrete_actions.py`), each a unit vector scaled by `max_speed`.
 
-**Reward.** Computed inside the aggregate program from the field estimate `d`:
+**Reward.** Computed inside the aggregate program from the field estimate `d`. The program is a
+stack of pieces (`fields/pieces.py`), read bottom-up:
 
 ```python
-set_previous, previous = remember(estimate)
-delta = previous_value - estimate  # r(t) = d(t-1) - d(t)
-set_previous(estimate)
+@stored("delta")
+@temporal_delta                    # r(t) = d(t-1) - d(t), via `remember`
+@exchanged("neighbour_distances")
+@stored("distance")
+@capped(max_estimate)
+@blocked_by("obstacle_detected")   # branch out of the field next to a wall
+def goal_distance() -> float:
+    return float(distance_to(bool(sense("goal_detected")), neighbors_distances()))
 ```
+
+Each piece is a plain decorator, so `temporal_delta(blocked_by("obstacle_detected")(f))` is the
+same program. The pieces wrap plain functions, never `@aggregate` ones: Phyelds re-executes an
+`@aggregate` function's source, decorators included, so the stack would be applied twice.
 
 An agent the field never reached gets `-1.0` (`disconnected_value`): disconnection must be the
 worst outcome, or agents learn to scatter. `reward.kind: local_goal` is the ablation without the
@@ -114,6 +124,7 @@ src/swarm_rl/
   campaign.py       campaign file -> run specifications
   experiment.py     run one experiment and write its directory
   fields/           gradient.py  -- the aggregate program
+                    pieces.py    -- the decorators it is assembled from
                     runtime.py   -- the Mesa <-> Phyelds round driver
   simulation/       environment.py, agent.py, model.py  (Mesa)
   observations.py   local sensing -> state                       <- the leakage boundary
