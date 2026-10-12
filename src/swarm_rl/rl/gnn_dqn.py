@@ -173,7 +173,7 @@ class GraphDQNPool:
             not self.config.frozen
             and len(self.buffer) >= MIN_GRAPHS_TO_TRAIN
             and step >= self.config.warmup_steps
-            and step % max(1, self.config.update_every) == 0
+            and step % self.config.update_every == 0
         )
         if ready:
             batch = [
@@ -194,8 +194,7 @@ class GraphDQNPool:
     def exploration_step(self) -> None:
         if self.config.frozen:
             return
-        span = max(1, self.config.annealing_num_steps)
-        decrement = (self.config.eps_init - self.config.eps_end) / span
+        decrement = (self.config.eps_init - self.config.eps_end) / self.config.annealing_num_steps
         self._eps = max(self.config.eps_end, self._eps - decrement)
 
     # -- training --------------------------------------------------------------------------------

@@ -38,12 +38,13 @@ class TabularQLearner(AgentLearner):
             # Layouts without field features (e.g. ``goal_only``) discretise whatever they have.
             self.feature_indices = np.arange(len(features), dtype=np.int64)
 
-        self.bins = max(2, int(config.tabular_bins))
+        self.bins = config.tabular_bins
         self.q_table = np.zeros((self.bins**self.feature_indices.size, N_ACTIONS), dtype=np.float64)
         self.visits = np.zeros(self.q_table.shape[0], dtype=np.int32)
         """How often each row was actually experienced -- the clustering only trusts visited rows."""
         self._eps = float(config.eps_init)
         self._updates = 0
+        self._last_error = 0.0
 
     # -- discretisation ------------------------------------------------------------------------
 
@@ -97,13 +98,12 @@ class TabularQLearner(AgentLearner):
         if not collect_metrics:
             return {}
         return {
-            "loss_q": getattr(self, "_last_error", 0.0),
+            "loss_q": self._last_error,
             "exploration": self._eps,
         }
 
     def exploration_step(self) -> None:
-        span = max(1, self.config.annealing_num_steps)
-        decrement = (self.config.eps_init - self.config.eps_end) / span
+        decrement = (self.config.eps_init - self.config.eps_end) / self.config.annealing_num_steps
         self._eps = max(self.config.eps_end, self._eps - decrement)
 
     def state_dict(self) -> dict[str, Any]:
