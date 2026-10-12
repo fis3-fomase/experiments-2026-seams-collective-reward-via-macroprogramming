@@ -89,13 +89,11 @@ def test_neighbour_estimates_are_exchanged():
 
 def test_capping_does_not_turn_unreached_agents_into_connected_ones():
     """``min(inf, cap)`` is finite -- unreached agents must keep an infinite estimate."""
-    from functools import partial
-
     from swarm_rl.fields.gradient import goal_gradient
 
     n = 5
     _, sensors_of, neighbours_of = line_topology(n)
-    runtime = AggregateRuntime(partial(goal_gradient, 50.0))
+    runtime = AggregateRuntime(goal_gradient(50.0))
 
     out = runtime.run_round(range(n), sensors_of, neighbours_of)
     assert out[0].is_connected and not out[4].is_connected

@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import isfinite
 
-from phyelds.calculus import aggregate, neighbors, remember
+from phyelds.calculus import align
 from phyelds.libraries.device import sense, store
 from phyelds.libraries.distances import neighbors_distances
 from phyelds.libraries.spreading import broadcast, distance_to
 from phyelds.libraries.time import counter
+
+from swarm_rl.fields.pieces import (
+    UNREACHED,
+    blocked_by,
+    capped,
+    exchanged,
+    stored,
+    temporal_delta,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,40 +48,42 @@ class FieldOutput:
         return isfinite(self.distance)
 
 
-@aggregate
-def goal_gradient(max_estimate: float = float("inf")) -> float:
-    """Distributed distance-to-goal, plus the temporal delta the reward is built from."""
-    distances = neighbors_distances()
-    is_source = bool(sense("goal_detected"))
-    # `sense` returns None for a sensor a scenario does not provide, so obstacle-free worlds and
-    # the existing tests keep working unchanged.
-    is_obstructed = bool(sense("obstacle_detected"))
+GOAL_SENSOR = "goal_detected"
+OBSTACLE_SENSOR = "obstacle_detected"
 
-    if is_obstructed:
-        estimate = float("inf")
-    else:
-        raw_estimate = float(distance_to(is_source, distances))
-        estimate = min(raw_estimate, max_estimate) if isfinite(raw_estimate) else raw_estimate
 
-    set_previous, previous = remember(estimate)
-    previous_value = float(previous)
-    both_finite = isfinite(previous_value) and isfinite(estimate)
-    delta = (previous_value - estimate) if both_finite else 0.0
-    set_previous(estimate)
+def goal_gradient(max_estimate: float = UNREACHED) -> Callable[[], None]:
+    """The swarm program: a distance-to-goal field, and the temporal delta the reward is built from.
 
-    neighbour_estimates = dict(neighbors(estimate).exclude_self())
+    Estimates above ``max_estimate`` are clamped to it. A sensor a scenario does not provide reads
+    as not firing, so obstacle-free worlds need no obstacle sensor.
+    """
 
+    @stored("delta")
+    @temporal_delta
+    @exchanged("neighbour_distances")
+    @stored("distance")
+    @capped(max_estimate)
+    @blocked_by(OBSTACLE_SENSOR)
+    def goal_distance() -> float:
+        return float(distance_to(bool(sense(GOAL_SENSOR)), neighbors_distances()))
+
+    def program() -> None:
+        with align("goal_gradient"):
+            is_source = bool(sense(GOAL_SENSOR))
+            store("is_source", is_source)
+            store("is_obstructed", bool(sense(OBSTACLE_SENSOR)))
+            goal_distance()
+            store("info_age", _information_age(is_source))
+
+    return program
+
+
+def _information_age(is_source: bool) -> float:
+    """Rounds since the information behind this node's estimate left a source."""
     round_index = float(counter())
-    source_round = float(broadcast(is_source, round_index, distances))
-    info_age = max(0.0, round_index - source_round)
-
-    store("distance", estimate)
-    store("delta", delta)
-    store("is_source", is_source)
-    store("is_obstructed", is_obstructed)
-    store("neighbour_distances", neighbour_estimates)
-    store("info_age", info_age)
-    return estimate
+    source_round = float(broadcast(is_source, round_index, neighbors_distances()))
+    return max(0.0, round_index - source_round)
 
 
 def field_output_from(outputs: dict[str, object]) -> FieldOutput:

@@ -5,7 +5,6 @@ One simulation step co-evolves the physical swarm, the distributed field and the
 
 from __future__ import annotations
 
-from functools import partial
 from typing import Any
 
 import numpy as np
@@ -35,7 +34,7 @@ class SwarmModel(Model):
         super().__init__(rng=config.seed)
         self.config = config
         self.environment = Environment.from_config(config.simulation)
-        self.runtime = AggregateRuntime(partial(goal_gradient, config.phyelds.max_distance))
+        self.runtime = AggregateRuntime(goal_gradient(config.phyelds.max_distance))
         self.reward_fn = make_reward_fn(config.reward, config.phyelds)
         self.features = feature_names(config.observation)
         self.obs_dim = len(self.features)

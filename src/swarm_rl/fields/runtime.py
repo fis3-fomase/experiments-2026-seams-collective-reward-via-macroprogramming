@@ -22,8 +22,9 @@ class MesaNodeContext(NodeContext):
 class AggregateRuntime:
     """Runs one round of an aggregate program for every node, keeping per-node field state."""
 
-    def __init__(self, program: Callable[[], Any] = goal_gradient) -> None:
-        self.program = program
+    def __init__(self, program: Callable[[], Any] | None = None) -> None:
+        """``program`` defaults to an uncapped ``goal_gradient``."""
+        self.program = goal_gradient() if program is None else program
         self._state: dict[int, dict[str, Any]] = {}
         self._outbox: dict[int, dict[str, Any]] = {}
         self.rounds = 0
