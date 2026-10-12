@@ -44,7 +44,6 @@ class TD3Learner(AgentLearner):
         self.agent_id = agent_id
         self.obs_dim = len(features)
         self.config = config
-        self._generator = torch.Generator().manual_seed(seed + agent_id)
         torch.manual_seed(seed + agent_id)
 
         self.action_spec = Bounded(
@@ -111,7 +110,6 @@ class TD3Learner(AgentLearner):
             batch_size=config.batch_size,
         )
         self._updates = 0
-        self._stored = 0
 
     # -- acting --------------------------------------------------------------------------------
 
@@ -161,7 +159,6 @@ class TD3Learner(AgentLearner):
             batch_size=[],
         )
         self.buffer.add(transition)
-        self._stored += 1
 
     # -- learning ------------------------------------------------------------------------------
 
