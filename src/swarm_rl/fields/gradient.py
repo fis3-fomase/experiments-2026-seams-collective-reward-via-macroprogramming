@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import isfinite
 
-from phyelds.calculus import align
+from phyelds.calculus import aggregate, align
 from phyelds.libraries.device import sense, store
 from phyelds.libraries.distances import neighbors_distances
 from phyelds.libraries.spreading import broadcast, distance_to
@@ -65,6 +65,7 @@ def goal_gradient(max_estimate: float = UNREACHED) -> Callable[[], None]:
     @stored("distance")
     @capped(max_estimate)
     @blocked_by(OBSTACLE_SENSOR)
+    @aggregate
     def goal_distance() -> float:
         return float(distance_to(bool(sense(GOAL_SENSOR)), neighbors_distances()))
 
