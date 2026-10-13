@@ -85,12 +85,12 @@ stack of pieces (`fields/pieces.py`), read bottom-up:
 @exchanged("neighbour_distances")
 @stored("distance")
 @capped(max_estimate)
-@blocked_by("obstacle_detected")  # branch out of the field next to a wall
-def goal_distance() -> float:
-    return float(distance_to(bool(sense("goal_detected")), neighbors_distances()))
+@blocked_by("obstacle")  # branch out of the field next to a wall
+def collective_goal() -> float:
+    return float(distance_to(bool(sense("goal")), neighbors_distances()))
 ```
 
-Each piece is a plain decorator, so `temporal_delta(blocked_by("obstacle_detected")(f))` is the
+Each piece is a plain decorator, so `temporal_delta(blocked_by("obstacle")(f))` is the
 same program. A field that branches can be an `@aggregate` function, as long as `@aggregate` is
 its innermost decorator (Phyelds >= 7.1.2).
 

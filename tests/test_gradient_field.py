@@ -14,7 +14,7 @@ def line_topology(n: int, spacing: float = 1.0):
     positions = {i: (i * spacing, 0.0) for i in range(n)}
 
     def sensors_of(node_id: int) -> dict:
-        return {"position": positions[node_id], "goal_detected": node_id == 0}
+        return {"position": positions[node_id], "goal": node_id == 0}
 
     def neighbours_of(node_id: int) -> list[int]:
         return [j for j in (node_id - 1, node_id + 1) if 0 <= j < n]

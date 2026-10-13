@@ -7,11 +7,11 @@ piece takes a field and returns a field, so a program reads bottom-up as a stack
     @stored("delta")
     @temporal_delta
     @stored("distance")
-    @blocked_by("obstacle_detected")
-    def goal_distance() -> float:
-        return distance_to(sense("goal_detected"), neighbors_distances())
+    @blocked_by("obstacle")
+    def collective_goal() -> float:
+        return distance_to(sense("goal"), neighbors_distances())
 
-or, equivalently, as plain calls: ``temporal_delta(blocked_by("obstacle_detected")(f))``.
+or, equivalently, as plain calls: ``temporal_delta(blocked_by("obstacle")(f))``.
 
 Each piece runs the field it wraps inside its own aligned frame. Phyelds matches the state and
 the messages of a call by its position in the call stack, so this is what keeps the pieces

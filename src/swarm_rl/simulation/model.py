@@ -13,7 +13,7 @@ from mesa.experimental.continuous_space import ContinuousSpace
 
 from swarm_rl.config import Config
 from swarm_rl.fields import AggregateRuntime
-from swarm_rl.fields.gradient import goal_gradient
+from swarm_rl.fields.gradient import GOAL_SENSOR, OBSTACLE_SENSOR, goal_gradient
 from swarm_rl.metrics import collective_metrics, learning_metrics
 from swarm_rl.observations import LocalView, build_observation, feature_names
 from swarm_rl.rewards import make_reward_fn
@@ -183,8 +183,8 @@ class SwarmModel(Model):
         agent = self.swarm[self._index_of[agent_id]]
         return {
             "position": (float(agent.position[0]), float(agent.position[1])),
-            "goal_detected": agent.senses_goal(),
-            "obstacle_detected": agent.senses_obstacle(),
+            GOAL_SENSOR: agent.senses_goal(),
+            OBSTACLE_SENSOR: agent.senses_obstacle(),
         }
 
     def _local_view(self, agent: SwarmAgent) -> LocalView:

@@ -12,7 +12,7 @@ def grid_topology(side: int, radius: float = 1.5):
     positions = {i: (float(i % side), float(i // side)) for i in range(side * side)}
 
     def sensors_of(node_id: int) -> dict:
-        return {"position": positions[node_id], "goal_detected": node_id == 0}
+        return {"position": positions[node_id], "goal": node_id == 0}
 
     def neighbours_of(node_id: int) -> list[int]:
         x, y = positions[node_id]
@@ -67,7 +67,7 @@ def test_disconnected_nodes_never_receive_the_field():
     positions = {0: (0.0, 0.0), 1: (1.0, 0.0), 2: (50.0, 50.0)}
 
     def sensors_of(node_id: int) -> dict:
-        return {"position": positions[node_id], "goal_detected": node_id == 0}
+        return {"position": positions[node_id], "goal": node_id == 0}
 
     def neighbours_of(node_id: int) -> list[int]:
         return [

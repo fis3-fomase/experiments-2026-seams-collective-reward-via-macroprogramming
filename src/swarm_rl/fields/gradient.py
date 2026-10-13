@@ -48,8 +48,8 @@ class FieldOutput:
         return isfinite(self.distance)
 
 
-GOAL_SENSOR = "goal_detected"
-OBSTACLE_SENSOR = "obstacle_detected"
+GOAL_SENSOR = "goal"
+OBSTACLE_SENSOR = "obstacle"
 
 
 def goal_gradient(max_estimate: float = UNREACHED) -> Callable[[], None]:
@@ -66,7 +66,7 @@ def goal_gradient(max_estimate: float = UNREACHED) -> Callable[[], None]:
     @capped(max_estimate)
     @blocked_by(OBSTACLE_SENSOR)
     @aggregate
-    def goal_distance() -> float:
+    def collective_goal() -> float:
         return float(distance_to(bool(sense(GOAL_SENSOR)), neighbors_distances()))
 
     def program() -> None:
@@ -74,7 +74,7 @@ def goal_gradient(max_estimate: float = UNREACHED) -> Callable[[], None]:
             is_source = bool(sense(GOAL_SENSOR))
             store("is_source", is_source)
             store("is_obstructed", bool(sense(OBSTACLE_SENSOR)))
-            goal_distance()
+            collective_goal()
             store("info_age", _information_age(is_source))
 
     return program

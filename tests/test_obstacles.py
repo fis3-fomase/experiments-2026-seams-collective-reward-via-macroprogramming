@@ -20,8 +20,8 @@ def line_topology(n: int, obstructed: set[int], spacing: float = 1.0):
     def sensors_of(node_id: int) -> dict:
         return {
             "position": positions[node_id],
-            "goal_detected": node_id == 0,
-            "obstacle_detected": node_id in obstructed,
+            "goal": node_id == 0,
+            "obstacle": node_id in obstructed,
         }
 
     def neighbours_of(node_id: int) -> list[int]:
@@ -54,8 +54,8 @@ def test_the_gradient_routes_around_an_obstacle():
     def sensors_of(node_id: int) -> dict:
         return {
             "position": positions[node_id],
-            "goal_detected": node_id == 0,
-            "obstacle_detected": node_id == 1,
+            "goal": node_id == 0,
+            "obstacle": node_id == 1,
         }
 
     runtime = AggregateRuntime()

@@ -76,8 +76,8 @@ def run_round(runtime: AggregateRuntime, points: np.ndarray) -> dict:
         range(len(points)),
         lambda i: {
             "position": (float(points[i, 0]), float(points[i, 1])),
-            "goal_detected": ENV.senses_goal(points[i]),
-            "obstacle_detected": ENV.senses_obstacle(points[i]),
+            "goal": ENV.senses_goal(points[i]),
+            "obstacle": ENV.senses_obstacle(points[i]),
         },
         lambda i: np.flatnonzero(adjacency[i]).tolist(),
     )
