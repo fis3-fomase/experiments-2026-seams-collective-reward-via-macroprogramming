@@ -296,12 +296,6 @@ CONDITION_ROWS = (
         ("ctde_deploy_moving", "shared_table"),
         True,
     ),
-    (
-        "random policy",
-        ("ablations", "random_control"),
-        ("ablations_moving", "random_control"),
-        True,
-    ),
 )
 r"""The paper's table of conditions: (label, still-goal run, drifting-goal run, ranked); None is
 a rule. Ranked rows compete for the underlined best; the drift-speed rows are stress tests of
@@ -365,12 +359,9 @@ def _conditions_table(summary: pd.DataFrame) -> str:
             "\\begin{table}[t]",
             "\\centering",
             (
-                "\\caption{Conditions at $(N^\\star, r^\\star)$: $F$ ($\\pm$ half the 95\\% "
-                "interval) "
-                "and $D$, goal still (\\scen{1}) or drifting (\\scen{2}); the best of each column "
-                "is "
-                "underlined. $^\\dagger$Frozen weights; in \\scen{2} the goal drifts from the "
-                "first step.}"
+                "\\caption{Conditions at $(N^\\star, r^\\star)$: $F$ ($\\pm$ 95\\% half-interval) "
+                "and $D$, best underlined. $^\\dagger$Frozen weights, drift from $t = 0$ in "
+                "\\scen{2}.}"
             ),
             "\\label{tab:conditions}",
             "\\footnotesize",
@@ -438,10 +429,8 @@ def _reach_scenarios_table(summary: pd.DataFrame) -> str:
             "\\begin{table}[t]",
             "\\centering",
             (
-                "\\caption{Near-goal fraction $F$ by communication radius $r$ (rows) and swarm "
-                "size $N$ "
-                "(columns) in each scenario, as means over seeds; the best of each column is "
-                "underlined, -- where not run.}"
+                "\\caption{Mean near-goal fraction $F$ by radius $r$ and swarm size $N$, "
+                "best underlined, -- where not run.}"
             ),
             "\\label{tab:reach}",
             "\\footnotesize",

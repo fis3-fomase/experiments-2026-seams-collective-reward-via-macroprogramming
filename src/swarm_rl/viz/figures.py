@@ -560,14 +560,15 @@ def adaptivity_compact(
     axis.set_xlabel("simulation step")
     axis.set_ylabel("near-goal fraction")
     strip(axis)
-    # Two balanced rows: four entries in three columns leave one stranded on its own.
+    # One row: short handles and tight spacing keep every condition on a single line.
     figure.legend(
         *axis.get_legend_handles_labels(),
         loc="outside lower center",
-        ncols=(len(cases) + 1) // 2,
-        handletextpad=0.35,
-        columnspacing=0.8,
-        fontsize=7.5,
+        ncols=len(cases),
+        handlelength=1.6,
+        handletextpad=0.3,
+        columnspacing=0.7,
+        fontsize=6.5,
     )
     return save(figure, path)
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""The paper's field diagram: a device network, the distance field it computes, its reward.
+"""The paper's field diagram: the reward we want, the device network, the field it computes.
 
     uv run python scripts/diagrams.py            # -> reports/diagrams/fields.{pdf,png}
 
@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import Rectangle
+from matplotlib.patches import FancyBboxPatch, Rectangle
 
 from swarm_rl.fields.runtime import AggregateRuntime
 from swarm_rl.simulation.environment import Environment
@@ -48,8 +48,9 @@ ENV = Environment(
 )
 MIN_DEVICE_CLEARANCE = 0.3
 """Jittered devices closer than this to the wall are dropped, so none sits inside it."""
-PANELS_WITH_LINKS = 2
-"""The network and field panels draw the radio links; the reward panel does not."""
+REWARD_PANEL = 0
+"""The reward panel comes first and draws no radio links; the network and field panels do."""
+NETWORK_PANEL = 1
 REWARD_RAMP = LinearSegmentedColormap.from_list("reward", (NEGATIVE, "#eeeeee", POSITIVE))
 
 
@@ -138,7 +139,7 @@ def draw(
     sources = np.array([ENV.senses_goal(p) for p in points])
     reached = np.isfinite(distance)
     edges = np.argwhere(np.triu(links(points)))
-    titles = ("(a) network", r"(b) field $d_i$", r"(c) reward $r$")
+    titles = (r"(a) reward", "(b) network", r"(c) field $d_i$")
     for index, (axis, title) in enumerate(zip(axes, titles, strict=True)):
         x_min, y_min, x_max, y_max = WALL
         axis.add_patch(
@@ -151,10 +152,13 @@ def draw(
                 zorder=4,
             )
         )
-        if index < PANELS_WITH_LINKS:
+        if index != REWARD_PANEL:
             axis.add_collection(
                 LineCollection(
-                    points[edges], colors=AXIS if index == 0 else GRID, linewidths=0.4, zorder=2
+                    points[edges],
+                    colors=AXIS if index == NETWORK_PANEL else GRID,
+                    linewidths=0.4,
+                    zorder=2,
                 )
             )
         axis.scatter(
@@ -176,7 +180,7 @@ def draw(
         for side in axis.spines.values():
             side.set_color(AXIS)
             side.set_linewidth(0.5)
-    network, field, reward = axes
+    reward, network, field = axes
     network.scatter(*points.T, s=6, color=INK, lw=0, zorder=3)
     network.scatter(
         *points[sources].T, s=16, facecolors="none", edgecolors=NEGATIVE, linewidths=0.6, zorder=5
@@ -193,10 +197,15 @@ def draw(
         zorder=3,
     )
     edges_1d = np.arange(0.0, SIDE + 1.0, 1.0)
-    reached_cells = np.isfinite(
-        level
-    )  # shade by -d: blue at the goal, fading with distance; red = penalty
-    shade = np.where(reached_cells, 1.0 - level / level[reached_cells].max(), -1.0)
+    # Shade by -d: blue at the goal, fading with distance. Unreached cells take the shade of the
+    # nearest reached one: the barrier drawn below covers them, so the penalty zone reads as one
+    # solid band rather than as cells, with no seam where a cell outruns its rounded edge.
+    reached_cells = np.isfinite(level)
+    shade = 1.0 - level / level[reached_cells].max()
+    cells = np.argwhere(np.ones_like(level, dtype=bool))
+    known = np.argwhere(reached_cells)
+    nearest = known[((cells[:, None, :] - known[None, :, :]) ** 2).sum(axis=-1).argmin(axis=1)]
+    shade = shade[tuple(nearest.T)].reshape(level.shape)
     reward.pcolormesh(
         edges_1d,
         edges_1d,
@@ -208,6 +217,22 @@ def draw(
         alpha=0.45,
         lw=0,
         zorder=1,
+    )
+    # The barrier: every point within sensing range of the wall, where the program branches out
+    # and the reward is the -1 penalty. That set is the wall's Minkowski sum with a disc, i.e. a
+    # rectangle padded, and rounded, by the sensing radius.
+    x_min, y_min, x_max, y_max = WALL
+    sensing = ENV.obstacle_sensing_radius
+    reward.add_patch(
+        FancyBboxPatch(
+            (x_min, y_min),
+            x_max - x_min,
+            y_max - y_min,
+            boxstyle=f"round,pad={sensing},rounding_size={sensing}",
+            facecolor=NEGATIVE,
+            edgecolor="none",
+            zorder=3,
+        )
     )
     grid_x, grid_y = np.meshgrid(np.arange(0.5, SIDE, 1.0), np.arange(0.5, SIDE, 1.0))
     sub = (slice(1, None, 3), slice(1, None, 3))
