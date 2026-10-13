@@ -27,7 +27,7 @@ from collections.abc import Callable
 from functools import wraps
 from math import isfinite
 
-from phyelds.calculus import align, neighbors, remember
+from phyelds.calculus import aggregate, align, neighbors, remember
 from phyelds.libraries.device import sense, store
 
 Field = Callable[[], float]
@@ -58,17 +58,17 @@ def blocked_by(sensor: str) -> Piece:
     """Branch out of the field while ``sensor`` fires: the node neither computes nor relays it.
 
     A blocked node evaluates nothing of the wrapped field, so it sends no messages for it and its
-    neighbours route around it. A sensor the node does not have counts as not firing.
+    neighbours route around it. A sensor the node does not have counts as not firing. The branch
+    is a conditional expression, whose sides ``@aggregate`` aligns separately (Phyelds >= 7.2.0):
+    the nodes on each side exchange values only with each other, and all of them are back in step
+    on the calls that follow.
     """
 
     def piece(field: Field) -> Field:
         @wraps(field)
+        @aggregate
         def guarded_field() -> float:
-            if sense(sensor):
-                with align(f"blocked_by:{sensor}"):
-                    return UNREACHED
-            with align(f"clear_of:{sensor}"):
-                return float(field())
+            return UNREACHED if sense(sensor) else float(field())
 
         return guarded_field
 

@@ -62,6 +62,25 @@ def test_blocked_by_does_not_evaluate_the_field_it_guards():
     assert math.isinf(readings(program, [0.0], blocked=[True])[0]["out"])
 
 
+def test_a_blocked_node_meets_its_neighbours_again_after_the_branch():
+    """Only clear nodes exchange inside the field, yet every node is in step on the next call."""
+
+    @exchanged("after")
+    @blocked_by("blocked")
+    @exchanged("inside")
+    def field() -> float:
+        return reading()
+
+    links = {0: [1], 1: [0, 2], 2: [1]}
+    sensors = {i: {"reading": float(i), "blocked": i == 1} for i in links}
+    runtime = AggregateRuntime(field)
+    for _ in range(2):
+        out = runtime.run_round_outputs(links, sensors.__getitem__, links.__getitem__)
+    assert out[0]["inside"] == {} and "inside" not in out[1]
+    assert out[0]["after"] == {1: INF}
+    assert out[1]["after"] == {0: 0.0, 2: 2.0}
+
+
 def test_stored_passes_the_value_through_unchanged():
     program = stored("outer")(temporal_delta(stored("inner")(reading)))
     second = readings(program, [5.0, 3.0])[1]
