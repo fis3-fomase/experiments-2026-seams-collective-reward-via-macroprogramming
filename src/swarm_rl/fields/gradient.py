@@ -1,4 +1,4 @@
-"""Distributed gradient field computation toward a goal via local neighbourhood exchanges."""
+"""The macroprogrammed collective reward: a distance-to-goal potential and its improvement."""
 
 from __future__ import annotations
 
@@ -12,13 +12,15 @@ from phyelds.libraries.distances import neighbors_distances
 from phyelds.libraries.spreading import broadcast, distance_to
 from phyelds.libraries.time import counter
 
+from swarm_rl.config import RewardConfig
 from swarm_rl.fields.pieces import (
     UNREACHED,
     blocked_by,
-    capped,
+    clip,
     exchanged,
     stored,
     temporal_delta,
+    unreached_as,
 )
 
 
@@ -32,7 +34,10 @@ class FieldOutput:
     distance: float
     """Distributed estimate of the distance to the goal. ``inf`` until the field reaches us."""
     delta: float
-    """``distance(t-1) - distance(t)``, computed inside the aggregate program via ``remember``."""
+    """``distance(t-1) - distance(t)``, computed inside the aggregate program via ``remember``.
+
+    ``inf`` while ``distance`` is, and ``0`` the round the field arrives.
+    """
     is_source: bool
     """Whether this agent could sense the goal directly this round."""
     is_obstructed: bool = False
@@ -41,6 +46,9 @@ class FieldOutput:
     """Estimates received from neighbours this round, keyed by their id."""
     info_age: float = 0.0
     """Rounds since the information behind our estimate left a source."""
+    reward: float = 0.0
+    """The collective reward the aggregate program computed for this agent: ``delta``, clipped,
+    or the disconnection value while the field has not reached us."""
 
     @property
     def is_connected(self) -> bool:
@@ -52,25 +60,34 @@ GOAL_SENSOR = "goal"
 OBSTACLE_SENSOR = "obstacle"
 
 
-def goal_gradient(max_estimate: float = UNREACHED) -> Callable[[], None]:
-    """The swarm program: a distance-to-goal field, and the temporal delta the reward is built from.
+def collective_reward(
+    reward: RewardConfig | None = None, max_estimate: float = UNREACHED
+) -> Callable[[], None]:
+    """The swarm program: a distance-to-goal potential, and the reward computed from it.
 
+    The reward is the improvement of the potential since the previous round, bounded by
+    ``reward.clip``; an agent the potential has not reached gets ``reward.disconnected_value``.
     Estimates above ``max_estimate`` are clamped to it. A sensor a scenario does not provide reads
     as not firing, so obstacle-free worlds need no obstacle sensor.
     """
+    if reward is None:
+        reward = RewardConfig()
 
+    @stored("reward")
+    @unreached_as(reward.disconnected_value)
+    @clip(-reward.clip, reward.clip)
     @stored("delta")
     @temporal_delta
     @exchanged("neighbour_distances")
     @stored("distance")
-    @capped(max_estimate)
+    @clip(0.0, max_estimate)
     @blocked_by(OBSTACLE_SENSOR)
     @aggregate
     def collective_goal() -> float:
         return float(distance_to(bool(sense(GOAL_SENSOR)), neighbors_distances()))
 
     def program() -> None:
-        with align("goal_gradient"):
+        with align("collective_reward"):
             is_source = bool(sense(GOAL_SENSOR))
             store("is_source", is_source)
             store("is_obstructed", bool(sense(OBSTACLE_SENSOR)))
@@ -99,4 +116,5 @@ def field_output_from(outputs: dict[str, object]) -> FieldOutput:
             for k, v in dict(outputs.get("neighbour_distances", {})).items()  # type: ignore[arg-type]
         },
         info_age=float(outputs["info_age"]),  # type: ignore[arg-type]
+        reward=float(outputs["reward"]),  # type: ignore[arg-type]
     )

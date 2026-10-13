@@ -14,14 +14,11 @@ def make_reward_fn(reward: RewardConfig, phyelds: PhyeldsConfig) -> RewardFn:
     """Build the configured reward function."""
     if reward.kind == "delta":
 
-        def delta_reward(field: FieldOutput) -> float:
-            """r(t) = d(t-1) - d(t), where the delta itself came out of the aggregate program."""
-            if not field.is_connected:
-                return reward.disconnected_value
-            scaled = field.delta * phyelds.delta_scale
-            return float(max(-reward.clip, min(reward.clip, scaled)))
+        def collective(field: FieldOutput) -> float:
+            """r(t) = d(t-1) - d(t), clipped: the aggregate program computed it whole."""
+            return field.reward
 
-        return delta_reward
+        return collective
 
     if reward.kind == "local_goal":
 

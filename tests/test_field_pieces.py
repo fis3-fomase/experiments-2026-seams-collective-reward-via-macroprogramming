@@ -9,7 +9,14 @@ from phyelds.calculus import aggregate
 from phyelds.libraries.device import sense
 
 from swarm_rl.fields import AggregateRuntime
-from swarm_rl.fields.pieces import blocked_by, capped, exchanged, stored, temporal_delta
+from swarm_rl.fields.pieces import (
+    blocked_by,
+    clip,
+    exchanged,
+    stored,
+    temporal_delta,
+    unreached_as,
+)
 
 INF = float("inf")
 
@@ -35,17 +42,27 @@ def test_temporal_delta_is_the_improvement_between_consecutive_rounds():
     assert out == [0.0, 2.0, -1.0, 3.0]
 
 
-def test_temporal_delta_is_zero_unless_both_rounds_are_finite():
+def test_temporal_delta_is_unreached_with_the_field_and_zero_the_round_it_arrives():
     program = stored("out")(temporal_delta(reading))
     out = [o["out"] for o in readings(program, [INF, 3.0, INF, 2.0, 1.0])]
-    assert out == [0.0, 0.0, 0.0, 0.0, 1.0]
+    assert out == [INF, 0.0, INF, 0.0, 1.0]
 
 
-def test_capped_limits_finite_values_but_keeps_unreached_ones_unreached():
-    program = stored("out")(capped(10.0)(reading))
-    out = [o["out"] for o in readings(program, [3.0, 30.0, INF])]
-    assert out[:2] == [3.0, 10.0]
-    assert math.isinf(out[2])
+def test_clip_bounds_finite_values_but_keeps_unreached_ones_unreached():
+    program = stored("out")(clip(-1.0, 10.0)(reading))
+    out = [o["out"] for o in readings(program, [3.0, 30.0, -5.0, INF])]
+    assert out == [3.0, 10.0, -1.0, INF]
+
+
+def test_clip_rejects_an_empty_interval():
+    with pytest.raises(ValueError, match="low"):
+        clip(1.0, -1.0)
+
+
+def test_unreached_as_gives_a_value_to_the_nodes_the_field_has_not_reached():
+    program = stored("out")(unreached_as(-1.0)(reading))
+    out = [o["out"] for o in readings(program, [3.0, INF, 0.0])]
+    assert out == [3.0, -1.0, 0.0]
 
 
 def test_blocked_by_branches_out_of_the_field_while_the_sensor_fires():
@@ -99,20 +116,26 @@ def test_exchanged_records_what_the_neighbours_computed_at_the_same_piece():
 
 
 def test_pieces_stack_as_decorators():
+    @stored("reward")
+    @unreached_as(-1.0)
+    @clip(-1.0, 1.0)
     @stored("delta")
     @temporal_delta
     @stored("distance")
-    @capped(10.0)
+    @clip(0.0, 10.0)
     @blocked_by("blocked")
     def distance() -> float:
         return reading()
 
     rounds = readings(distance, [12.0, 6.0, 6.0, 4.0], blocked=[False, False, True, False])
-    assert [r["distance"] for r in rounds][:2] == [10.0, 6.0]
-    assert [r["delta"] for r in rounds] == [0.0, 4.0, 0.0, 0.0]
+    assert [r["distance"] for r in rounds] == [10.0, 6.0, INF, 4.0]
+    assert [r["delta"] for r in rounds] == [0.0, 4.0, INF, 0.0]
+    assert [r["reward"] for r in rounds] == [0.0, 1.0, -1.0, 0.0]
 
 
-@pytest.mark.parametrize("piece", [capped(1.0), blocked_by("blocked"), temporal_delta])
+@pytest.mark.parametrize(
+    "piece", [clip(0.0, 1.0), unreached_as(0.0), blocked_by("blocked"), temporal_delta]
+)
 def test_pieces_keep_the_name_of_the_field_they_wrap(piece):
     assert piece(reading).__name__ == "reading"
 
@@ -129,4 +152,4 @@ def branching_reading() -> float:
 def test_pieces_stack_over_an_aggregate_field_once():
     """An ``@aggregate`` field may branch; the pieces above it must still apply exactly once."""
     rounds = readings(branching_reading, [5.0, 3.0, 3.0], blocked=[False, False, True])
-    assert [r["delta"] for r in rounds] == [0.0, 2.0, 0.0]
+    assert [r["delta"] for r in rounds] == [0.0, 2.0, INF]

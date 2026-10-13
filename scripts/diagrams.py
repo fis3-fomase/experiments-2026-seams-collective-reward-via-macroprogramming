@@ -4,7 +4,7 @@
     uv run python scripts/diagrams.py            # -> reports/diagrams/fields.{pdf,png}
 
 Nothing is drawn by hand: every value comes from running the program the experiments use
-(``goal_gradient``) on a small walled deployment, one synchronous round at a time.
+(``collective_reward``) on a small walled deployment, one synchronous round at a time.
 """
 
 from __future__ import annotations

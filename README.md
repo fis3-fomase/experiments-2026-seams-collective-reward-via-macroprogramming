@@ -76,27 +76,34 @@ through **one channel only: the reward**.
 **Actions.** Five discrete moves: `NORTH`, `SOUTH`, `EAST`, `WEST`, `STAY`
 (`rl/discrete_actions.py`), each a unit vector scaled by `max_speed`.
 
-**Reward.** Computed inside the aggregate program from the field estimate `d`. The program is a
-stack of pieces (`fields/pieces.py`), read bottom-up:
+**Reward.** Computed whole inside the aggregate program, from the field estimate `d`. The
+program is a stack of pieces (`fields/pieces.py`), read bottom-up:
 
 ```python
+@stored("reward")
+@unreached_as(disconnected_value)  # no estimate: -1
+@clip(-1.0, 1.0)  # bound the reward
 @stored("delta")
-@temporal_delta  # r(t) = d(t-1) - d(t), via `remember`
+@temporal_delta  # d(t-1) - d(t), via `remember`
 @exchanged("neighbour_distances")
 @stored("distance")
-@capped(max_estimate)
+@clip(0.0, max_estimate)
 @blocked_by("obstacle")  # branch out of the field next to a wall
+@aggregate
 def collective_goal() -> float:
     return float(distance_to(bool(sense("goal")), neighbors_distances()))
 ```
 
-Each piece is a plain decorator, so `temporal_delta(blocked_by("obstacle")(f))` is the
-same program. A field that branches can be an `@aggregate` function, as long as `@aggregate` is
-its innermost decorator (Phyelds >= 7.1.2).
+Each piece is a plain decorator, so `clip(-1.0, 1.0)(temporal_delta(blocked_by("obstacle")(f)))`
+is the same program. A field that branches can be an `@aggregate` function, as long as
+`@aggregate` is its innermost decorator. `blocked_by` itself branches with a conditional
+expression, `inf if sense(sensor) else field()`, whose two sides `@aggregate` aligns separately
+(Phyelds >= 7.2.0).
 
-An agent the field never reached gets `-1.0` (`disconnected_value`): disconnection must be the
-worst outcome, or agents learn to scatter. `reward.kind: local_goal` is the ablation without the
-collective term (`0` at the goal, `-1` elsewhere).
+The improvement is `0` the round the field reaches an agent, and an agent the field has not
+reached gets `-1.0` (`disconnected_value`): disconnection must be the worst outcome, or agents
+learn to scatter. `reward.kind: local_goal` is the ablation without the collective term (`0` at
+the goal, `-1` elsewhere).
 
 
 ## Algorithms

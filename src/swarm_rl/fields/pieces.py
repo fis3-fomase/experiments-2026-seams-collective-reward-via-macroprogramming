@@ -4,14 +4,14 @@ A *field* here is a zero-argument callable run once per node per round inside an
 program, returning that node's value (``inf`` meaning "the field has not reached me"). Every
 piece takes a field and returns a field, so a program reads bottom-up as a stack of decorators::
 
-    @stored("delta")
+    @unreached_as(-1.0)
+    @clip(-1.0, 1.0)
     @temporal_delta
-    @stored("distance")
     @blocked_by("obstacle")
     def collective_goal() -> float:
         return distance_to(sense("goal"), neighbors_distances())
 
-or, equivalently, as plain calls: ``temporal_delta(blocked_by("obstacle")(f))``.
+or, equivalently, as plain calls: ``clip(-1.0, 1.0)(temporal_delta(blocked_by("obstacle")(f)))``.
 
 Each piece runs the field it wraps inside its own aligned frame. Phyelds matches the state and
 the messages of a call by its position in the call stack, so this is what keeps the pieces
@@ -39,17 +39,38 @@ UNREACHED = float("inf")
 """The value of a field at a node it has not reached (yet, or because the node branched out)."""
 
 
-def capped(limit: float) -> Piece:
-    """Clamp the field to ``limit`` -- but never turn an unreached node into a reached one."""
+def clip(low: float, high: float) -> Piece:
+    """Bound the field to ``[low, high]`` -- but never turn an unreached node into a reached one."""
+    if low > high:
+        raise ValueError(f"clip needs low <= high, got [{low}, {high}]")
 
     def piece(field: Field) -> Field:
         @wraps(field)
-        def capped_field() -> float:
-            with align("capped"):
+        def clipped_field() -> float:
+            with align("clip"):
                 value = float(field())
-            return min(value, limit) if isfinite(value) else value
+            return min(max(value, low), high) if isfinite(value) else value
 
-        return capped_field
+        return clipped_field
+
+    return piece
+
+
+def unreached_as(value: float) -> Piece:
+    """Give ``value`` to the nodes the field has not reached, so that every node has a number.
+
+    This is where a reward decides what an agent without an estimate is paid: it has no
+    improvement to measure, and leaving the field must not pay better than a worsening estimate.
+    """
+
+    def piece(field: Field) -> Field:
+        @wraps(field)
+        def total_field() -> float:
+            with align("unreached_as"):
+                result = float(field())
+            return result if isfinite(result) else value
+
+        return total_field
 
     return piece
 
@@ -78,8 +99,8 @@ def blocked_by(sensor: str) -> Piece:
 def temporal_delta(field: Field) -> Field:
     """``f(t-1) - f(t)``: how much the field improved since the previous round.
 
-    It is ``0`` whenever either round is unreached: an estimate appearing out of nowhere is not an
-    improvement, and one vanishing is not a loss the field itself can quantify.
+    The improvement is unreached wherever the field is, since there is nothing to compare, and
+    ``0`` the round the field arrives: an estimate appearing out of nowhere is not an improvement.
     """
 
     @wraps(field)
@@ -89,9 +110,11 @@ def temporal_delta(field: Field) -> Field:
             set_previous, previous = remember(current)
             previous_value = float(previous)
             set_previous(current)
-        if isfinite(previous_value) and isfinite(current):
-            return previous_value - current
-        return 0.0
+        if not isfinite(current):
+            return UNREACHED
+        if not isfinite(previous_value):
+            return 0.0
+        return previous_value - current
 
     return delta
 

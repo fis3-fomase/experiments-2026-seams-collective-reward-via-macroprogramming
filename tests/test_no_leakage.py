@@ -68,13 +68,13 @@ def test_moving_the_goal_cannot_change_an_observation():
 
 def test_reward_depends_only_on_the_field():
     reward_fn = make_reward_fn(RewardConfig(kind="delta"), PhyeldsConfig())
-    improving = FieldOutput(distance=10.0, delta=0.5, is_source=False)
-    worsening = FieldOutput(distance=10.0, delta=-0.5, is_source=False)
-    # Same true position, opposite field deltas -> opposite rewards.
+    improving = FieldOutput(distance=10.0, delta=0.5, is_source=False, reward=0.5)
+    worsening = FieldOutput(distance=10.0, delta=-0.5, is_source=False, reward=-0.5)
+    # Same true position, opposite rewards computed by the aggregate program -> opposite rewards.
     assert reward_fn(improving) > 0 > reward_fn(worsening)
 
-    unreached = FieldOutput(distance=float("inf"), delta=0.0, is_source=False)
-    assert reward_fn(unreached) == RewardConfig().disconnected_value
+    unreached = FieldOutput(distance=float("inf"), delta=float("inf"), is_source=False, reward=-1.0)
+    assert reward_fn(unreached) == -1.0
 
     negative = make_reward_fn(RewardConfig(kind="neg_distance"), PhyeldsConfig())
     assert negative(FieldOutput(distance=10.0, delta=0.0, is_source=False)) > negative(
@@ -83,9 +83,12 @@ def test_reward_depends_only_on_the_field():
 
 
 def test_observations_are_finite_float32_even_when_unreached():
-    """An unreached agent has an infinite estimate; the network must never see it."""
+    """An unreached agent has an infinite estimate and delta; the network must never see them."""
     rng = np.random.default_rng(1)
-    field = FieldOutput(distance=float("inf"), delta=0.0, is_source=False, neighbour_distances={})
+    unreached = float("inf")
+    field = FieldOutput(
+        distance=unreached, delta=unreached, is_source=False, neighbour_distances={}
+    )
     empty = LocalView(
         velocity=np.zeros(2),
         neighbour_ids=np.zeros(0, dtype=np.int64),
@@ -103,6 +106,8 @@ def test_observations_are_finite_float32_even_when_unreached():
         assert obs.dtype == np.float32
         assert np.isfinite(obs).all()
         assert (np.abs(obs) <= 1.0 + 1e-6).all()
+        # No estimate means no improvement: the delta must not read as the best one.
+        assert obs[feature_names(ObservationConfig()).index("field_delta")] == 0.0
 
 
 def test_observation_without_the_absolute_field_value_keeps_only_relative_information():

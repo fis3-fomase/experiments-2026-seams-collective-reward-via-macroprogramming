@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import random
 
+from swarm_rl.config import RewardConfig
 from swarm_rl.fields import AggregateRuntime
 
 
@@ -82,4 +83,5 @@ def test_disconnected_nodes_never_receive_the_field():
 
     assert out[1].is_connected
     assert not out[2].is_connected and math.isinf(out[2].distance)
-    assert out[2].delta == 0.0
+    assert math.isinf(out[2].delta)
+    assert out[2].reward == RewardConfig().disconnected_value

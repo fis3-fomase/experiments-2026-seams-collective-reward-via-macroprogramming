@@ -13,7 +13,7 @@ from mesa.experimental.continuous_space import ContinuousSpace
 
 from swarm_rl.config import Config
 from swarm_rl.fields import AggregateRuntime
-from swarm_rl.fields.gradient import GOAL_SENSOR, OBSTACLE_SENSOR, goal_gradient
+from swarm_rl.fields.gradient import GOAL_SENSOR, OBSTACLE_SENSOR, collective_reward
 from swarm_rl.metrics import collective_metrics, learning_metrics
 from swarm_rl.observations import LocalView, build_observation, feature_names
 from swarm_rl.rewards import make_reward_fn
@@ -34,7 +34,9 @@ class SwarmModel(Model):
         super().__init__(rng=config.seed)
         self.config = config
         self.environment = Environment.from_config(config.simulation)
-        self.runtime = AggregateRuntime(goal_gradient(config.phyelds.max_distance))
+        self.runtime = AggregateRuntime(
+            collective_reward(config.reward, config.phyelds.max_distance)
+        )
         self.reward_fn = make_reward_fn(config.reward, config.phyelds)
         self.features = feature_names(config.observation)
         self.obs_dim = len(self.features)

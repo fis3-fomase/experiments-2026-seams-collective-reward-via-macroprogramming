@@ -9,7 +9,7 @@ from phyelds import engine
 from phyelds.vm import NodeContext
 from phyelds.vm.internal import MutableEngine
 
-from swarm_rl.fields.gradient import FieldOutput, field_output_from, goal_gradient
+from swarm_rl.fields.gradient import FieldOutput, collective_reward, field_output_from
 
 
 class MesaNodeContext(NodeContext):
@@ -23,8 +23,8 @@ class AggregateRuntime:
     """Runs one round of an aggregate program for every node, keeping per-node field state."""
 
     def __init__(self, program: Callable[[], Any] | None = None) -> None:
-        """``program`` defaults to an uncapped ``goal_gradient``."""
-        self.program = goal_gradient() if program is None else program
+        """``program`` defaults to an uncapped ``collective_reward``."""
+        self.program = collective_reward() if program is None else program
         self._state: dict[int, dict[str, Any]] = {}
         self._outbox: dict[int, dict[str, Any]] = {}
         self.rounds = 0

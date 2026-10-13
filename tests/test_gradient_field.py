@@ -6,7 +6,9 @@ import math
 
 import pytest
 
+from swarm_rl.config import RewardConfig
 from swarm_rl.fields import AggregateRuntime
+from swarm_rl.fields.gradient import collective_reward
 
 
 def line_topology(n: int, spacing: float = 1.0):
@@ -89,11 +91,9 @@ def test_neighbour_estimates_are_exchanged():
 
 def test_capping_does_not_turn_unreached_agents_into_connected_ones():
     """``min(inf, cap)`` is finite -- unreached agents must keep an infinite estimate."""
-    from swarm_rl.fields.gradient import goal_gradient
-
     n = 5
     _, sensors_of, neighbours_of = line_topology(n)
-    runtime = AggregateRuntime(goal_gradient(50.0))
+    runtime = AggregateRuntime(collective_reward(max_estimate=50.0))
 
     out = runtime.run_round(range(n), sensors_of, neighbours_of)
     assert out[0].is_connected and not out[4].is_connected
@@ -103,3 +103,28 @@ def test_capping_does_not_turn_unreached_agents_into_connected_ones():
         out = runtime.run_round(range(n), sensors_of, neighbours_of)
     assert all(node.is_connected for node in out.values())
     assert all(node.distance <= 50.0 for node in out.values())
+
+
+def test_reward_is_computed_inside_the_aggregate_program():
+    """r = -1 while unreached, 0 the round the field arrives, then the clipped improvement."""
+    # A square walked as a line 0-1-2-3; closing it with the link 0-3 cuts node 3's path 6 -> 2.
+    positions = {0: (0.0, 0.0), 1: (2.0, 0.0), 2: (2.0, 2.0), 3: (0.0, 2.0)}
+    links = {0: [1], 1: [0, 2], 2: [1, 3], 3: [2]}
+
+    def sensors_of(node_id: int) -> dict:
+        return {"position": positions[node_id], "goal": node_id == 0}
+
+    reward = RewardConfig(clip=1.0, disconnected_value=-1.0)
+    runtime = AggregateRuntime(collective_reward(reward))
+    first = runtime.run_round(positions, sensors_of, links.__getitem__)
+    second = runtime.run_round(positions, sensors_of, links.__getitem__)
+    assert first[0].reward == 0.0 and first[1].reward == reward.disconnected_value
+    assert second[1].reward == 0.0  # the estimate arrived: no improvement to pay for yet
+
+    for _ in range(5):
+        runtime.run_round(positions, sensors_of, links.__getitem__)
+    links[0].append(3)
+    links[3].append(0)
+    out = runtime.run_round(positions, sensors_of, links.__getitem__)
+    assert out[3].delta == pytest.approx(4.0)
+    assert out[3].reward == reward.clip

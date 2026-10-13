@@ -93,7 +93,10 @@ def build_observation(
         normalised_distance = min(field.distance / phyelds.max_distance, 1.0)
     else:
         normalised_distance = 1.0  # "no information" reads as maximally far
-    normalised_delta = float(np.clip(field.delta * phyelds.delta_scale, -1.0, 1.0))
+    if field.is_connected:
+        normalised_delta = float(np.clip(field.delta * phyelds.delta_scale, -1.0, 1.0))
+    else:
+        normalised_delta = 0.0  # no estimate, so no improvement to report
 
     if count:
         offsets = view.neighbour_offsets
