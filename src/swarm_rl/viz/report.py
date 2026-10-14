@@ -109,7 +109,6 @@ def summarise_campaign(root: str | Path, *, refresh: bool = False) -> pd.DataFra
             "near_fraction_start": float(head["agents_near_goal"].mean()) / agents,
         }
         row["distance_change"] = row["final_true_distance_mean"] - row["start_true_distance"]
-        row |= _adaptivity(frame, record)
         rows.append(row)
 
     summary = pd.DataFrame(rows)
@@ -125,33 +124,6 @@ def _metrics(run_dir: Path) -> pd.DataFrame | None:
     if "step" not in frame:
         frame["step"] = np.arange(1, len(frame) + 1)
     return frame
-
-
-def _adaptivity(frame: pd.DataFrame, record: dict) -> dict[str, float]:
-    """How much the goal moving costs, and whether the swarm gets it back.
-
-    ``drift_cost`` is the worst excursion of the tracking error after the goal starts moving,
-    relative to the error just before it; ``recovery_steps`` counts the steps from the first move
-    until the error is back inside 10 % of the pre-drift level (1 = recovered immediately), and
-    NaN means it never did.
-    """
-    if not record.get("drifting"):
-        return {}
-    config = pd.read_json(Path(record["dir"]) / "config.json", typ="series")
-    start = int(config["simulation"]["goal_drift_after"])
-    before = frame[frame["step"].between(max(1, start - FINAL_WINDOW), start)]
-    after = frame[frame["step"] > start]
-    if before.empty or after.empty:
-        return {}
-    baseline = float(before["true_distance_mean"].mean())
-    error = after["true_distance_mean"].to_numpy()
-    recovered = np.flatnonzero(error <= baseline * 1.1)
-    return {
-        "pre_drift_distance": baseline,
-        "drift_cost": float(error.max() - baseline),
-        "post_drift_distance": float(after["true_distance_mean"].tail(FINAL_WINDOW).mean()),
-        "recovery_steps": float(recovered[0] + 1) if recovered.size else float("nan"),
-    }
 
 
 def load_curves(
@@ -222,28 +194,3 @@ def tex(text: str) -> str:
     for char in ("&", "%", "#", "_"):
         text = text.replace(char, "\\" + char)
     return text
-
-
-def latex_table(
-    frame: pd.DataFrame,
-    caption: str,
-    label: str,
-    *,
-    wide: bool = False,
-    column_format: str | None = None,
-) -> str:
-    """A booktabs table, ready to ``\\input``. pandas already ships the emitter.
-
-    Nothing is escaped on the way out: the frames handed here carry deliberate maths
-    (``$\\pm$``, ``$\\Delta$``), and label text goes through ``tex`` when it is built.
-    """
-    body = (
-        frame.style.hide(axis="index")
-        .format(na_rep="--", precision=3)
-        .to_latex(hrules=True, column_format=column_format or "l" + "r" * (frame.shape[1] - 1))
-    )
-    environment = "table*" if wide else "table"
-    return (
-        f"\\begin{{{environment}}}[t]\n\\centering\n\\caption{{{caption}}}\n"
-        f"\\label{{{label}}}\n{body}\\end{{{environment}}}\n"
-    )

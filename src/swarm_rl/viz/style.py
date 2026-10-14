@@ -49,27 +49,14 @@ chosen so that every *adjacent* pair stays separable under deuteranopia, protano
 tritanopia, which is the pairlist that matters for lines and bars. Assign slots in order and never
 cycle past the eighth -- a ninth series folds into "other" or the chart becomes small multiples."""
 
-SIZE_COLORS = {150: "#2a78d6", 300: "#eb6834", 600: "#1baf7a"}
-"""Categorical slots 1-3: the only three that clear every all-pairs colour-vision gate."""
-
 RADIUS_RAMP = ("#44bf70", "#228b8d", "#3a548c", "#471063")
 """Ordinal ramp, four steps, sampled from viridis. It varies hue *and* lightness rather than
-lightness alone: four blues put the top two steps at a contrast of 6.6 and 13.6 against white but
-left the lightest at 1.9, so the small-radius curve was barely on the page. These run 2.4, 4.1,
-7.4, 13.8, stay perceptually ordered, and separate far better where the curves overlap.
-More steps than four stop being separable, so the curve figures emphasise four radii and draw the
-rest as grey context lines."""
-
-RADIUS_CONTEXT = "#b9b9b9"
-"""The radii that are not emphasised. Grey and thin, but dark enough to read as a line."""
+lightness alone, stays perceptually ordered, and separates well where curves or dots overlap."""
 
 FIELD_COLORS = ("#cfe0f2", "#8fb4d9", "#4f7fae", "#1f4568")
 """The arena's distance-estimate ramp. Deliberately low-chroma: by the end of a run almost every
 agent sits at the goal with an estimate near zero, so the encoding has little left to say and
 should not outshout who arrived, who never heard anything, and where the walls are."""
-
-MARKERS = ("o", "s", "^", "D", "v", "P")
-"""Marker slots for an ordinal series (radius, swarm size): identity that survives greyscale."""
 
 POSITIVE, NEGATIVE = "#2a78d6", "#e34948"
 CONTROL = "#b8b6ad"
@@ -78,19 +65,12 @@ CONTROL = "#b8b6ad"
 METHOD = {
     "reference": (CATEGORICAL[0], "o", "-"),
     "shared_table": (CATEGORICAL[1], "s", "--"),
-    "gnn": (CATEGORICAL[2], "^", ":"),
-    "gnn_local": (CATEGORICAL[3], "v", (0, (3, 1, 1, 1))),
     "reward_local": (CATEGORICAL[4], "D", "-."),
     # Not indigo: drawn next to the blue reference, the two read as one series.
     "dtde_position_local": (CATEGORICAL[6], "P", "--"),
-    "obs_position": (CATEGORICAL[5], "X", "-."),
-    "eps_end_001": (CATEGORICAL[3], "v", ":"),
-    "eps_end_020": (CATEGORICAL[6], "X", (0, (3, 1, 1, 1))),
-    "random_control": (CONTROL, "", "-"),
 }
 """Condition -> (colour, marker, dash). A *stable* map, keyed by the case name, so the same
-condition is drawn the same way in every figure. The previous ``palette[index % len]`` assigned
-colour by dict iteration order, which meant adding a condition silently recoloured the others."""
+condition is drawn the same way in every figure."""
 
 
 def method_style(case: str) -> tuple[str, str, object]:
@@ -187,8 +167,3 @@ def strip(axis: Axes, left: bool = True) -> None:
         axis.spines[side].set_linewidth(0.6)
     if not left:
         axis.spines["left"].set_visible(False)
-
-
-def panel(axis: Axes, tag: str) -> None:
-    """A panel tag. The caption says what the panel means; the figure only has to index it."""
-    axis.set_title(tag, loc="left", fontsize=9, color=INK)

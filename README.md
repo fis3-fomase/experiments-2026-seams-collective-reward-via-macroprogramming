@@ -138,7 +138,7 @@ src/swarm_rl/
   rewards.py        field -> scalar                              <- the leakage boundary
   rl/               base.py, discrete_actions.py, q_learning.py, dqn.py, gnn_dqn.py, random_policy.py
   metrics.py        ground-truth evaluation only
-  viz/              plots.py, animate.py, app.py (Solara), style.py, figures.py, report.py, qclusters.py
+  viz/              plots.py, animate.py, app.py (Solara), style.py, figures.py, report.py
 scripts/            run.py, campaign.py, report.py, evaluate.py, animate.py
 tests/
 ```

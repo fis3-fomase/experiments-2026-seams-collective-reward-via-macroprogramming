@@ -41,7 +41,7 @@ class TabularQLearner(AgentLearner):
         self.bins = config.tabular_bins
         self.q_table = np.zeros((self.bins**self.feature_indices.size, N_ACTIONS), dtype=np.float64)
         self.visits = np.zeros(self.q_table.shape[0], dtype=np.int32)
-        """How often each row was actually experienced; the clustering only trusts visited rows."""
+        """How often each row was actually experienced."""
         self._eps = float(config.eps_init)
         self._updates = 0
         self._last_error = 0.0

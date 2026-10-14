@@ -97,11 +97,7 @@ def _write_snapshots(model: SwarmModel, config: Config, out_dir: Path) -> None:
 
 
 def _write_q_tables(model: SwarmModel, out_dir: Path) -> None:
-    """Q-tables over time, for the clustering analysis.
-
-    Stored dense in float32 and compressed: rows nobody ever visited are exactly zero, so they cost
-    almost nothing on disk and the analysis gets a plain array back.
-    """
+    """Q-tables over time, used to initialise frozen CTDE deployments."""
     if not model.q_snapshots:
         return
     np.savez_compressed(
