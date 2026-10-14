@@ -29,7 +29,8 @@ phyelds:
   delta_scale: 1.0
 
 observation:
-  include_descent_hint: false  # the hint now points along the detour, which is the whole point
+  goal_only: true
+  include_position: false
   max_neighbors_norm: 10.0
 
 reward:
@@ -44,9 +45,9 @@ rl:
   eps_end: 0.05
   tabular_bins: 6
   tabular_lr: 0.1
-  annealing_num_steps: 1500
+  annealing_num_steps: 800
   update_every: 4
-  warmup_steps: 500
+  warmup_steps: 0
 
 logging:
   log_every: 20

@@ -78,9 +78,8 @@ class ObservationConfig(_Base):
 
     It is the output of the collective computation, not simulator state, so it leaks nothing --
     but it hands the policy a global progress level that a hop-by-hop gradient never needed.
-    Turning it off (``configs/ablation_no_distance.yaml``) leaves only *relative* field
-    information: the temporal delta, the variation against the neighbours, the neighbour rank
-    and (if enabled) the descent hint.
+    Turning it off leaves only *relative* field information: the temporal delta, the variation
+    against the neighbours, the neighbour rank and (if enabled) the descent hint.
     """
     include_position: bool = False
     """Own position, scaled to [-1, 1] by the environment size.
