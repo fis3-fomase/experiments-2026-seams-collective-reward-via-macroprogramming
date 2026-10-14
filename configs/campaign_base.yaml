@@ -50,4 +50,4 @@ logging:
   log_every: 20
   out_dir: runs
   snapshot_every: 50         # 40 frames per run: enough for the arena figures
-  q_snapshot_every: 100      # 20 Q-table checkpoints per run, for the clustering analysis
+  q_snapshot_every: 100      # Q-table checkpoints (used to initialise frozen CTDE deployments)
