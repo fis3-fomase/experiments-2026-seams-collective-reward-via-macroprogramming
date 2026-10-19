@@ -864,6 +864,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+network = [
+    { name = "networkx" },
+]
 viz = [
     { name = "altair" },
     { name = "matplotlib" },
@@ -1208,6 +1211,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5f/58/fc0ff40de1688e1015b05be4725c6d24de3dad822ee912864960309dce23/phyelds-8.0.0.tar.gz", hash = "sha256:3b962c565055b9e5a328b35a85a6d1450aef4e1f191fbfd3d334933f64900e9c", size = 51396, upload-time = "2026-10-19T08:58:25.765Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bf/03/f19ab05eeba14ba9ea75f1778188c28dc65d86bd16717e181e4ef5e3f639/phyelds-8.0.0-py3-none-any.whl", hash = "sha256:145466c503378e2ad49f6afec19e92b8157fc3ad90bb5fe6ddd622aec97246fc", size = 64795, upload-time = "2026-10-19T08:58:24.498Z" },
+]
+
+[[package]]
+name = "phyelds-mesa"
+version = "8.0.0"
+source = { git = "https://github.com/phyelds/phyelds?subdirectory=packages%2Fphyelds-mesa&rev=39f031e9ac1c41da59a00389e01bf534b52c3c64#39f031e9ac1c41da59a00389e01bf534b52c3c64" }
+dependencies = [
+    { name = "mesa", extra = ["network"] },
+    { name = "phyelds" },
 ]
 
 [[package]]
@@ -1803,6 +1815,7 @@ dependencies = [
     { name = "mesa" },
     { name = "numpy" },
     { name = "phyelds" },
+    { name = "phyelds-mesa" },
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "tensordict" },
@@ -1831,6 +1844,7 @@ requires-dist = [
     { name = "mesa", extras = ["viz"], marker = "extra == 'viz'", specifier = ">=3.5.1" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "phyelds", specifier = ">=8.0.0" },
+    { name = "phyelds-mesa", git = "https://github.com/phyelds/phyelds?subdirectory=packages%2Fphyelds-mesa&rev=39f031e9ac1c41da59a00389e01bf534b52c3c64" },
     { name = "pydantic", specifier = ">=2.12.5" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "tensordict", specifier = ">=0.9" },

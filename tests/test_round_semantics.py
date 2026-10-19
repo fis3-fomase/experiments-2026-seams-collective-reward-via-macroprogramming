@@ -6,7 +6,7 @@ import math
 import random
 
 from swarm_rl.config import RewardConfig
-from swarm_rl.fields import AggregateRuntime
+from tests.node_runtime import NodeRuntime
 
 
 def grid_topology(side: int, radius: float = 1.5):
@@ -32,8 +32,8 @@ def test_agent_order_does_not_change_the_field():
     ids = list(range(side * side))
     _, sensors_of, neighbours_of = grid_topology(side)
 
-    ordered = AggregateRuntime()
-    shuffled = AggregateRuntime()
+    ordered = NodeRuntime()
+    shuffled = NodeRuntime()
     rng = random.Random(0)
 
     for _ in range(8):
@@ -51,11 +51,7 @@ def test_state_persists_across_rounds():
     side = 4
     ids = list(range(side * side))
     _, sensors_of, neighbours_of = grid_topology(side)
-    runtime = AggregateRuntime()
-
-    runtime.run_round(ids, sensors_of, neighbours_of)
-    assert runtime.state[0], "remember() should have persisted aggregate state"
-    assert runtime.rounds == 1
+    runtime = NodeRuntime()
 
     for _ in range(10):
         out = runtime.run_round(ids, sensors_of, neighbours_of)
@@ -77,7 +73,7 @@ def test_disconnected_nodes_never_receive_the_field():
             if j != node_id and math.dist(positions[j], positions[node_id]) <= 2.0
         ]
 
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(20):
         out = runtime.run_round(list(positions), sensors_of, neighbours_of)
 

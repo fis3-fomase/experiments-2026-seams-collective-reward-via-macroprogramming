@@ -8,9 +8,9 @@ import numpy as np
 import pytest
 
 from swarm_rl.config import Config, SimulationConfig
-from swarm_rl.fields import AggregateRuntime
 from swarm_rl.simulation import SwarmModel
 from swarm_rl.simulation.environment import Environment
+from tests.node_runtime import NodeRuntime
 
 
 def line_topology(n: int, obstructed: set[int], spacing: float = 1.0):
@@ -34,7 +34,7 @@ def test_an_obstructed_node_drops_out_of_the_field():
     """The branch is what blocks propagation: node 2 never relays, so 3 and 4 stay unreached."""
     n = 5
     sensors_of, neighbours_of = line_topology(n, obstructed={2})
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(3 * n):
         out = runtime.run_round(range(n), sensors_of, neighbours_of)
 
@@ -58,7 +58,7 @@ def test_the_gradient_routes_around_an_obstacle():
             "obstacle": node_id == 1,
         }
 
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(15):
         out = runtime.run_round(positions, sensors_of, links.__getitem__)
 

@@ -8,7 +8,6 @@ import pytest
 from phyelds.calculus import aggregate
 from phyelds.libraries.device import sense
 
-from swarm_rl.fields import AggregateRuntime
 from swarm_rl.fields.pieces import (
     blocked_by,
     clip,
@@ -17,13 +16,14 @@ from swarm_rl.fields.pieces import (
     temporal_delta,
     unreached_as,
 )
+from tests.node_runtime import NodeRuntime
 
 INF = float("inf")
 
 
 def readings(program, values, blocked=None):
     """Run ``program`` on one isolated node; round ``t`` senses ``values[t]`` as ``"reading"``."""
-    runtime = AggregateRuntime(program)
+    runtime = NodeRuntime(program)
     blocked = blocked or [False] * len(values)
     outputs = []
     for value, is_blocked in zip(values, blocked, strict=True):
@@ -90,7 +90,7 @@ def test_a_blocked_node_meets_its_neighbours_again_after_the_branch():
 
     links = {0: [1], 1: [0, 2], 2: [1]}
     sensors = {i: {"reading": float(i), "blocked": i == 1} for i in links}
-    runtime = AggregateRuntime(field)
+    runtime = NodeRuntime(field)
     for _ in range(2):
         out = runtime.run_round_outputs(links, sensors.__getitem__, links.__getitem__)
     assert out[0]["inside"] == {} and "inside" not in out[1]
@@ -106,7 +106,7 @@ def test_stored_passes_the_value_through_unchanged():
 
 def test_exchanged_records_what_the_neighbours_computed_at_the_same_piece():
     program = exchanged("seen")(reading)
-    runtime = AggregateRuntime(program)
+    runtime = NodeRuntime(program)
     values = {0: 1.0, 1: 2.0, 2: 3.0}
     links = {0: [1], 1: [0, 2], 2: [1]}
     for _ in range(2):

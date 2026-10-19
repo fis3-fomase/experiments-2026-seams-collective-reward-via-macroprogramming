@@ -31,7 +31,7 @@ def test_full_pipeline_runs(algorithm: str):
     model.run(12)
 
     assert model.steps == 12
-    assert model.runtime.rounds == 12, "the field must advance once per simulation step"
+    assert set(model.runtime.outputs) == set(model.ids), "every agent runs the field each step"
     frame = model.datacollector.get_model_vars_dataframe()
     assert len(frame) == 12
     assert np.isfinite(frame["true_distance_mean"]).all()

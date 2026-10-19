@@ -7,8 +7,8 @@ import math
 import pytest
 
 from swarm_rl.config import RewardConfig
-from swarm_rl.fields import AggregateRuntime
 from swarm_rl.fields.gradient import collective_reward
+from tests.node_runtime import NodeRuntime
 
 
 def line_topology(n: int, spacing: float = 1.0):
@@ -27,7 +27,7 @@ def line_topology(n: int, spacing: float = 1.0):
 def test_field_spreads_one_hop_per_round():
     n = 6
     _, sensors_of, neighbours_of = line_topology(n)
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
 
     # Round 1: only the source knows anything; everyone else is still unreached.
     out = runtime.run_round(range(n), sensors_of, neighbours_of)
@@ -45,7 +45,7 @@ def test_field_spreads_one_hop_per_round():
 def test_converges_to_true_hop_distance():
     n = 6
     _, sensors_of, neighbours_of = line_topology(n, spacing=2.0)
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(3 * n):
         out = runtime.run_round(range(n), sensors_of, neighbours_of)
 
@@ -61,7 +61,7 @@ def test_delta_is_computed_inside_the_aggregate_program():
     """The reward signal comes from `remember` in the field program, not from Python."""
     n = 4
     _, sensors_of, neighbours_of = line_topology(n)
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
 
     runtime.run_round(range(n), sensors_of, neighbours_of)  # node 2 still inf
     out = runtime.run_round(range(n), sensors_of, neighbours_of)
@@ -80,7 +80,7 @@ def test_delta_is_computed_inside_the_aggregate_program():
 def test_neighbour_estimates_are_exchanged():
     n = 4
     _, sensors_of, neighbours_of = line_topology(n)
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(10):
         out = runtime.run_round(range(n), sensors_of, neighbours_of)
 
@@ -93,7 +93,7 @@ def test_capping_does_not_turn_unreached_agents_into_connected_ones():
     """``min(inf, cap)`` is finite -- unreached agents must keep an infinite estimate."""
     n = 5
     _, sensors_of, neighbours_of = line_topology(n)
-    runtime = AggregateRuntime(collective_reward(max_estimate=50.0))
+    runtime = NodeRuntime(collective_reward(max_estimate=50.0))
 
     out = runtime.run_round(range(n), sensors_of, neighbours_of)
     assert out[0].is_connected and not out[4].is_connected
@@ -115,7 +115,7 @@ def test_reward_is_computed_inside_the_aggregate_program():
         return {"position": positions[node_id], "goal": node_id == 0}
 
     reward = RewardConfig(clip=1.0, disconnected_value=-1.0)
-    runtime = AggregateRuntime(collective_reward(reward))
+    runtime = NodeRuntime(collective_reward(reward))
     first = runtime.run_round(positions, sensors_of, links.__getitem__)
     second = runtime.run_round(positions, sensors_of, links.__getitem__)
     assert first[0].reward == 0.0 and first[1].reward == reward.disconnected_value
@@ -138,7 +138,7 @@ def test_edge_lengths_are_computed_as_in_phyelds_7_2():
     def sensors_of(node_id: int) -> dict:
         return {"position": positions[node_id], "goal": node_id == 0}
 
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(3):
         out = runtime.run_round(positions, sensors_of, links.__getitem__)
     assert out[1].distance == (1.2**2 + 0.3**2) ** 0.5
@@ -156,7 +156,7 @@ def test_information_age_follows_the_neighbour_with_the_lowest_estimate():
     def sensors_of(node_id: int) -> dict:
         return {"position": positions[node_id], "goal": node_id == 0}
 
-    runtime = AggregateRuntime()
+    runtime = NodeRuntime()
     for _ in range(8):
         out = runtime.run_round(positions, sensors_of, links.__getitem__)
     assert out[4].distance == pytest.approx(math.dist(positions[3], positions[4]) + 2.5 * 2**0.5)

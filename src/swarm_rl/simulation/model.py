@@ -10,10 +10,15 @@ from typing import Any
 import numpy as np
 from mesa import Model
 from mesa.experimental.continuous_space import ContinuousSpace
+from phyelds.mesa import AggregateRuntime
 
 from swarm_rl.config import Config
-from swarm_rl.fields import AggregateRuntime
-from swarm_rl.fields.gradient import GOAL_SENSOR, OBSTACLE_SENSOR, collective_reward
+from swarm_rl.fields.gradient import (
+    GOAL_SENSOR,
+    OBSTACLE_SENSOR,
+    collective_reward,
+    field_output_from,
+)
 from swarm_rl.metrics import collective_metrics, learning_metrics
 from swarm_rl.observations import LocalView, build_observation, feature_names
 from swarm_rl.rewards import make_reward_fn
@@ -35,7 +40,9 @@ class SwarmModel(Model):
         self.config = config
         self.environment = Environment.from_config(config.simulation)
         self.runtime = AggregateRuntime(
-            collective_reward(config.reward, config.phyelds.max_distance)
+            collective_reward(config.reward, config.phyelds.max_distance),
+            neighbors=self._neighbours_of,
+            sensors=self._sensors_of,
         )
         self.reward_fn = make_reward_fn(config.reward, config.phyelds)
         self.features = feature_names(config.observation)
@@ -176,15 +183,16 @@ class SwarmModel(Model):
         self._positions, self._adjacency = positions, adjacency
         return adjacency
 
-    def _neighbours_of(self, agent_id: int) -> list[int]:
-        row = self._adjacency[self._index_of[agent_id]]
-        return [self.ids[j] for j in np.flatnonzero(row)]
+    def _neighbours_of(self, agent: SwarmAgent) -> list[SwarmAgent]:
+        row = self._adjacency[self._index_of[agent.unique_id]]
+        return [self.swarm[j] for j in np.flatnonzero(row)]
 
-    def _sensors_of(self, agent_id: int) -> dict[str, Any]:
-        """What a Phyelds node can sense. Both flags are local sensors, not world state."""
-        agent = self.swarm[self._index_of[agent_id]]
+    def _sensors_of(self, agent: SwarmAgent) -> dict[str, Any]:
+        """What a Phyelds node senses besides its position (which the runtime adds itself).
+
+        Both flags are local sensors, not world state.
+        """
         return {
-            "position": (float(agent.position[0]), float(agent.position[1])),
             GOAL_SENSOR: agent.senses_goal(),
             OBSTACLE_SENSOR: agent.senses_obstacle(),
         }
@@ -222,7 +230,8 @@ class SwarmModel(Model):
             self._goal_velocity = self.environment.drift_goal(self._goal_velocity)
         self.update_neighborhoods()
 
-        fields = self.runtime.run_round(self.ids, self._sensors_of, self._neighbours_of)
+        self.runtime.run_round(self.swarm)
+        fields = {aid: field_output_from(out) for aid, out in self.runtime.outputs.items()}
         for agent in self.swarm:
             agent.field = fields[agent.unique_id]
 

@@ -132,7 +132,7 @@ src/swarm_rl/
   experiment.py     run one experiment and write its directory
   fields/           gradient.py  -- the aggregate program
                     pieces.py    -- the decorators it is assembled from
-                    runtime.py   -- the Mesa <-> Phyelds round driver
+                    (run on the Mesa agents by phyelds-mesa's AggregateRuntime)
   simulation/       environment.py, agent.py, model.py  (Mesa)
   observations.py   local sensing -> state                       <- the leakage boundary
   rewards.py        field -> scalar                              <- the leakage boundary

@@ -13,6 +13,7 @@ dependencies = [
     "numpy>=1.26",
     "pyyaml>=6.0",
     "pydantic>=2.12.5",
+    "phyelds-mesa",
 ]
 
 [project.optional-dependencies]
@@ -54,3 +55,6 @@ select = [
 # Thread variables must be set before torch is imported (see swarm_rl/rl/_torch_env.py).
 "scripts/{run,campaign}.py" = ["E402"]
 "src/swarm_rl/viz/app.py" = ["N802"]  # Solara components are PascalCase by convention
+
+[tool.uv.sources]
+phyelds-mesa = { git = "https://github.com/phyelds/phyelds", subdirectory = "packages/phyelds-mesa", rev = "39f031e9ac1c41da59a00389e01bf534b52c3c64" }

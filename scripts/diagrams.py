@@ -12,12 +12,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import mesa
 import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import FancyBboxPatch, Rectangle
+from phyelds.mesa import AggregateRuntime
 
-from swarm_rl.fields.runtime import AggregateRuntime
+from swarm_rl.fields import collective_reward
+from swarm_rl.fields.gradient import field_output_from
 from swarm_rl.simulation.environment import Environment
 from swarm_rl.viz.figures import FIELD_RAMP
 from swarm_rl.viz.style import (
@@ -70,24 +73,28 @@ def links(points: np.ndarray) -> np.ndarray:
     return adjacency
 
 
-def run_round(runtime: AggregateRuntime, points: np.ndarray) -> dict:
-    adjacency = links(points)
-    return runtime.run_round(
-        range(len(points)),
-        lambda i: {
-            "position": (float(points[i, 0]), float(points[i, 1])),
-            "goal": ENV.senses_goal(points[i]),
-            "obstacle": ENV.senses_obstacle(points[i]),
-        },
-        lambda i: np.flatnonzero(adjacency[i]).tolist(),
-    )
-
-
 def converged(points: np.ndarray, rounds: int = 60) -> np.ndarray:
-    runtime = AggregateRuntime()
+    """The field after ``rounds`` synchronous rounds of ``collective_reward`` on ``points``."""
+    adjacency = links(points)
+    model = mesa.Model(rng=0)
+    devices = [mesa.Agent(model) for _ in points]
+    index = {device.unique_id: i for i, device in enumerate(devices)}
+
+    def neighbours(device: mesa.Agent) -> list[mesa.Agent]:
+        return [devices[j] for j in np.flatnonzero(adjacency[index[device.unique_id]])]
+
+    def sensors(device: mesa.Agent) -> dict:
+        point = points[index[device.unique_id]]
+        return {
+            "position": (float(point[0]), float(point[1])),
+            "goal": ENV.senses_goal(point),
+            "obstacle": ENV.senses_obstacle(point),
+        }
+
+    runtime = AggregateRuntime(collective_reward(), neighbors=neighbours, sensors=sensors)
     for _ in range(rounds):
-        out = run_round(runtime, points)
-    return np.array([out[i].distance for i in range(len(points))])
+        runtime.run_round(devices)
+    return np.array([field_output_from(runtime.outputs[d.unique_id]).distance for d in devices])
 
 
 def probe(points: np.ndarray, distance: np.ndarray, q: np.ndarray) -> float:
