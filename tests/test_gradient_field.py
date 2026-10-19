@@ -128,3 +128,36 @@ def test_reward_is_computed_inside_the_aggregate_program():
     out = runtime.run_round(positions, sensors_of, links.__getitem__)
     assert out[3].delta == pytest.approx(4.0)
     assert out[3].reward == reward.clip
+
+
+def test_edge_lengths_are_computed_as_in_phyelds_7_2():
+    """``math.dist`` (Phyelds 8) differs in the last bit here; the paper's runs used this sum."""
+    positions = {0: (0.0, 0.3), 1: (1.2, 0.0)}
+    links = {0: [1], 1: [0]}
+
+    def sensors_of(node_id: int) -> dict:
+        return {"position": positions[node_id], "goal": node_id == 0}
+
+    runtime = AggregateRuntime()
+    for _ in range(3):
+        out = runtime.run_round(positions, sensors_of, links.__getitem__)
+    assert out[1].distance == (1.2**2 + 0.3**2) ** 0.5
+
+
+def test_information_age_follows_the_neighbour_with_the_lowest_estimate():
+    """Phyelds 7.2 ``broadcast``: copy the neighbour with the smallest estimate, ignoring the edge.
+
+    Node 4 is closest to the source through 3 (three hops), but 1 holds the smaller estimate, so
+    the age comes from 1's single hop. Phyelds 8 follows the shortest path and reports 3.
+    """
+    positions = {0: (0.0, 0.0), 1: (3.0, 0.0), 2: (1.25, 1.25), 3: (2.5, 2.5), 4: (3.0, 3.0)}
+    links = {0: [1, 2], 1: [0, 4], 2: [0, 3], 3: [2, 4], 4: [1, 3]}
+
+    def sensors_of(node_id: int) -> dict:
+        return {"position": positions[node_id], "goal": node_id == 0}
+
+    runtime = AggregateRuntime()
+    for _ in range(8):
+        out = runtime.run_round(positions, sensors_of, links.__getitem__)
+    assert out[4].distance == pytest.approx(math.dist(positions[3], positions[4]) + 2.5 * 2**0.5)
+    assert out[4].info_age == 2.0

@@ -6,10 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import isfinite
 
-from phyelds.calculus import aggregate, align
-from phyelds.libraries.device import sense, store
-from phyelds.libraries.distances import neighbors_distances
-from phyelds.libraries.spreading import broadcast, distance_to
+from phyelds.calculus import aggregate, align, neighbors, remember
+from phyelds.data import NeighborhoodField
+from phyelds.libraries.device import local_position, sense, store
+from phyelds.libraries.spreading import distance_to
 from phyelds.libraries.time import counter
 
 from swarm_rl.config import RewardConfig
@@ -95,6 +95,30 @@ def collective_reward(
             store("info_age", _information_age(is_source))
 
     return program
+
+
+# Phyelds 8 changed both primitives below (``math.dist``, a Bellman-Ford ``broadcast``). The
+# paper's runs used the 7.2 versions, kept here so every result stays regenerable bit for bit.
+
+
+@aggregate
+def neighbors_distances() -> NeighborhoodField[float]:
+    """Euclidean distance to each neighbour, summed exactly as Phyelds 7.2 did."""
+    x, y = local_position()
+    return neighbors(local_position()).map(lambda v: ((v[0] - x) ** 2 + (v[1] - y) ** 2) ** 0.5)
+
+
+@aggregate
+def broadcast(source: bool, data: float, distances: NeighborhoodField[float]) -> float:
+    """Phyelds 7.2 ``broadcast``: copy the value of the neighbour with the smallest estimate.
+
+    The edge to that neighbour is ignored, so the value need not come along the shortest path.
+    """
+    set_cast, cast = remember(data)
+    potential = distance_to(source, distances)
+    _, nearest = min(zip(neighbors(potential), neighbors(cast), strict=True), key=lambda x: x[0])
+    set_cast(data if source else nearest)
+    return cast
 
 
 def _information_age(is_source: bool) -> float:
