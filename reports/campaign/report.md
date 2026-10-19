@@ -1,4 +1,4 @@
-# Campaign report: `runs/campaign`
+# Campaign report: `runs/campaign-phyelds8`
 
 252 completed runs across 11 groups. Every figure below reads ground truth; no agent ever did.
 
