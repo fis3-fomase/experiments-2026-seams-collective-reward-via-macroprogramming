@@ -2,6 +2,7 @@
 """The paper's field diagram: the reward we want, the device network, the field it computes.
 
     uv run python scripts/diagrams.py            # -> reports/diagrams/fields.{pdf,png}
+                                                 #    and fields-{reward,network,field}.{pdf,png}
 
 Nothing is drawn by hand: every value comes from running the program the experiments use
 (``collective_reward``) on a small walled deployment, one synchronous round at a time.
@@ -30,6 +31,7 @@ from swarm_rl.viz.style import (
     GRID,
     INK,
     NEGATIVE,
+    PDF_METADATA,
     POSITIVE,
     save,
     use_report_style,
@@ -54,6 +56,13 @@ MIN_DEVICE_CLEARANCE = 0.3
 REWARD_PANEL = 0
 """The reward panel comes first and draws no radio links; the network and field panels do."""
 NETWORK_PANEL = 1
+PANEL_NAMES = ("reward", "network", "field")
+"""Suffixes of the per-panel files, one per subplot, written beside the combined figure."""
+FRAME_WIDTH_PT = 0.5
+"""Line width of each panel's frame."""
+POINTS_PER_INCH = 72
+PANEL_PAD_INCHES = FRAME_WIDTH_PT / POINTS_PER_INCH
+"""Margin around each cropped panel: enough to keep the frame, too little to reach the title."""
 REWARD_RAMP = LinearSegmentedColormap.from_list("reward", (NEGATIVE, "#eeeeee", POSITIVE))
 
 
@@ -186,7 +195,7 @@ def draw(
         axis.grid(False)
         for side in axis.spines.values():
             side.set_color(AXIS)
-            side.set_linewidth(0.5)
+            side.set_linewidth(FRAME_WIDTH_PT)
     reward, network, field = axes
     network.scatter(*points.T, s=6, color=INK, lw=0, zorder=3)
     network.scatter(
@@ -259,7 +268,24 @@ def draw(
         headaxislength=3.2,
         zorder=5,
     )
+    save_panels(figure, axes, path)
     return save(figure, path)
+
+
+def save_panels(figure: plt.Figure, axes: np.ndarray, path: Path) -> None:
+    """Crop each subplot's frame, title left out, into its own PDF and PNG.
+
+    A standalone panel is captioned by the paper, so the crop is the axes box alone: the title
+    sits above it and falls outside, while the combined figure keeps it.
+    """
+    figure.canvas.draw()
+    renderer = figure.canvas.get_renderer()
+    for axis, name in zip(axes, PANEL_NAMES, strict=True):
+        bbox = axis.get_window_extent(renderer).transformed(figure.dpi_scale_trans.inverted())
+        panel = path.with_name(f"{path.stem}-{name}{path.suffix}")
+        crop = bbox.padded(PANEL_PAD_INCHES)
+        figure.savefig(panel.with_suffix(".pdf"), bbox_inches=crop, metadata=PDF_METADATA)
+        figure.savefig(panel, bbox_inches=crop)
 
 
 def main() -> None:
