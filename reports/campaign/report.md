@@ -13,13 +13,13 @@
 
 The agents see two bits (goal sensor, obstacle sensor). Everything else they know about the goal arrives as a *reward* computed hop by hop by the swarm.
 
-![Final positions in the static-goal scenario (S1) for a 150-agent swarm at three radii, same seed. At $r = 5$ the field reaches 6 % of the swarm and nobody moves; at $r = 10$ most of it arrives; at $r = 15$ all of it does.](A2-arena-compact.png)
+![Final positions in the static-goal scenario (S1) for a 150-agent swarm at four radii, same seed. At $r = 5$ the field reaches 6 % of the swarm and nobody moves; at $r = 10$ most of it arrives; at $r = 15$ all of it does.](A2-arena-compact.png)
 
-*Final positions in the static-goal scenario (S1) for a 150-agent swarm at three radii, same seed. At $r = 5$ the field reaches 6 % of the swarm and nobody moves; at $r = 10$ most of it arrives; at $r = 15$ all of it does.*
+*Final positions in the static-goal scenario (S1) for a 150-agent swarm at four radii, same seed. At $r = 5$ the field reaches 6 % of the swarm and nobody moves; at $r = 10$ most of it arrives; at $r = 15$ all of it does.*
 
-![Final positions in the obstacle scenario (S3) for 300 agents in the S-corridor at three radii, same key as above.](A3-arena-obstacles-compact.png)
+![Final positions in the obstacle scenario (S3) for 150 agents in the S-corridor at four radii, same key as above.](A3-arena-obstacles-compact.png)
 
-*Final positions in the obstacle scenario (S3) for 300 agents in the S-corridor at three radii, same key as above.*
+*Final positions in the obstacle scenario (S3) for 150 agents in the S-corridor at four radii, same key as above.*
 
 
 ## 2. Runtime adaptation when the goal drifts
@@ -104,14 +104,14 @@ Every figure is written as a `.pdf` at the width it was drawn for, and the two c
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{A2-arena-compact.pdf}
-  \caption{Final positions in the static-goal scenario (S1) for a 150-agent swarm at three radii, same seed. At $r = 5$ the field reaches 6 \% of the swarm and nobody moves; at $r = 10$ most of it arrives; at $r = 15$ all of it does.}
+  \caption{Final positions in the static-goal scenario (S1) for a 150-agent swarm at four radii, same seed. At $r = 5$ the field reaches 6 \% of the swarm and nobody moves; at $r = 10$ most of it arrives; at $r = 15$ all of it does.}
   \label{fig:A2-arena-compact}
 \end{figure}
 
 \begin{figure}[t]
   \centering
   \includegraphics[width=\columnwidth]{A3-arena-obstacles-compact.pdf}
-  \caption{Final positions in the obstacle scenario (S3) for 300 agents in the S-corridor at three radii, same key as above.}
+  \caption{Final positions in the obstacle scenario (S3) for 150 agents in the S-corridor at four radii, same key as above.}
   \label{fig:A3-arena-obstacles-compact}
 \end{figure}
 

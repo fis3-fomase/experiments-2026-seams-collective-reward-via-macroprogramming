@@ -32,6 +32,9 @@ from swarm_rl.viz.style import (
 )
 
 FIELD_RAMP = LinearSegmentedColormap.from_list("field", FIELD_COLORS)
+DRIFT_LABEL_Y = 0.68
+"""Height of the drift label, left of the rule: the empty band between the converged curve and
+the others, where it covers no data."""
 """A ramp of its own, deliberately quiet so it does not outshout who arrived and where the walls
 are."""
 
@@ -56,7 +59,14 @@ def _band(
 
 
 def arena_panels(
-    runs: list[tuple[str, Path]], path: Path, *, columns: int | None = None, key: bool = True
+    runs: list[tuple[str, Path]],
+    path: Path,
+    *,
+    columns: int | None = None,
+    key: bool = True,
+    width: float = COL_W,
+    text: float = 9.5,
+    key_room: float = 0.0,
 ) -> Path:
     """Where the swarm actually ended up, with the communication radius drawn to scale.
 
@@ -64,6 +74,10 @@ def arena_panels(
     ``ceil(sqrt(3))`` is 2, so the default would leave a blank cell. ``key`` draws the legend;
     turn it off for the second of two arenas printed together, where it would only repeat
     itself and cost a row of height the compact variant exists to save.
+
+    ``width`` (in) and ``text`` (pt) let a figure that LaTeX scales down keep legible titles;
+    ``key_room`` (in) is the extra height a larger key needs, so every panel keeps the square
+    that ``width / columns`` gives it and two arenas stacked in print stay aligned.
     """
     columns = columns or int(np.ceil(np.sqrt(len(runs))))
     rows = int(np.ceil(len(runs) / columns))
@@ -73,7 +87,7 @@ def arena_panels(
         sharex=True,
         sharey=True,
         constrained_layout=True,
-        figsize=(COL_W, COL_W / columns * rows + 0.42),
+        figsize=(width, width / columns * rows + 0.42 + (key_room if key else 0.0)),
     )
     axes = np.atleast_1d(axes).ravel()
     for spare in axes[len(runs) :]:
@@ -147,7 +161,7 @@ def arena_panels(
         axis.set_xlim(0, width)
         axis.set_ylim(0, height)
         axis.set_box_aspect(1)
-        axis.set_title(label, fontsize=9.5, loc="center", pad=2.0)
+        axis.set_title(label, fontsize=text, loc="center", pad=2.0)
         axis.set_xticks([])
         axis.set_yticks([])
         axis.grid(False)
@@ -179,7 +193,7 @@ def arena_panels(
         ],
         loc="outside upper center",
         ncols=3,
-        fontsize=9,
+        fontsize=text - 0.5,
         handletextpad=0.35,
         columnspacing=0.9,
     )
@@ -187,10 +201,19 @@ def arena_panels(
 
 
 def adaptivity_compact(
-    curves: pd.DataFrame, path: Path, *, cases: dict[str, str], drift_at: int
+    curves: pd.DataFrame,
+    path: Path,
+    *,
+    cases: dict[str, str],
+    drift_at: int,
+    height: float = 1.95,
 ) -> Path:
-    """Who follows a goal that moves, as one short panel of near-goal fraction over time."""
-    figure, axis = plt.subplots(figsize=(COL_W, 1.95), constrained_layout=True)
+    """Who follows a goal that moves, as one short panel of near-goal fraction over time.
+
+    ``height`` (in) is the printed height: the figure is drawn at its natural size, one column
+    wide, so the text prints at the size the style sets rather than scaled down.
+    """
+    figure, axis = plt.subplots(figsize=(COL_W, height), constrained_layout=True)
     for index, (case, label) in enumerate(cases.items()):
         facet = curves[curves["case"] == case]
         if facet.empty:
@@ -210,17 +233,18 @@ def adaptivity_compact(
     axis.axvline(drift_at, color=MUTED, lw=0.6, zorder=0.5)
     axis.annotate(
         "goal starts drifting",
-        xy=(drift_at, 1.10),
-        xytext=(2, 0),
+        xy=(drift_at, DRIFT_LABEL_Y),
+        xytext=(-3, 0),
         textcoords="offset points",
         color=INK_SOFT,
         fontsize=7.5,
-        va="top",
+        ha="right",
+        va="center",
     )
     axis.set_xlim(0, curves["step"].max() + 10)
     axis.set_ylim(-0.03, 1.10)
     axis.set_xlabel("simulation step")
-    axis.set_ylabel("near-goal fraction")
+    axis.set_ylabel("$F$")
     strip(axis)
     # One row: short handles and tight spacing keep every condition on a single line.
     figure.legend(
@@ -230,6 +254,6 @@ def adaptivity_compact(
         handlelength=1.6,
         handletextpad=0.3,
         columnspacing=0.7,
-        fontsize=6.5,
+        fontsize=7,
     )
     return save(figure, path)

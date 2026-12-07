@@ -26,19 +26,24 @@ from swarm_rl.viz.report import (
     tex,
     with_ci,
 )
-from swarm_rl.viz.style import use_report_style
+from swarm_rl.viz.style import COL_W, use_report_style
 
 REFERENCE_SEED = 42
 """The seed whose single runs the arena figures show."""
 RADIUS_SWEEP_AGENTS = 150
-"""Swarm size of the obstacle-free arena figure."""
-OBSTACLE_AGENTS = 300
-"""Swarm size of the obstacle arena figure."""
-ARENA_RADII_COMPACT = (5.0, 10.0, 15.0)
-OBSTACLE_ARENA_RADII_COMPACT = (10.0, 15.0, 30.0)
-"""Three panels each in a single row: without walls that leaves a failure, a halfway case and a
-success (0.06, 0.61, 0.97); with walls it keeps the two ends and the middle (0.38, 0.56, 0.79).
-"""
+"""Swarm size of both arena figures: the same N in both rows keeps S1 and S3 comparable."""
+ARENA_RADII_COMPACT = (5.0, 8.0, 10.0, 15.0)
+OBSTACLE_ARENA_RADII_COMPACT = (10.0, 15.0, 20.0, 30.0)
+"""Four panels each in a single row: every radius run in each scenario (S3 only from r = 10)."""
+ARENA_WIDTH_IN = COL_W * 4 / 3
+"""Drawn four thirds of a column wide and printed at 0.8 of one: same panel size and height as
+the three-panel row it replaced, with the extra radius in the horizontal space."""
+ARENA_TEXT_PT = 13
+"""Titles and key, before LaTeX scales the figure to 0.6 of its size."""
+ARENA_KEY_ROOM_IN = 0.14
+"""Extra height the larger key needs, so both arenas keep the same panel size."""
+ADAPTIVITY_HEIGHT_IN = 1.39
+"""Printed height of the adaptivity figure, drawn one column wide at natural size."""
 
 ADAPTIVITY_LABELS = {
     "reference": "collective reward",
@@ -367,9 +372,12 @@ def main() -> None:
             figures.arena_panels(
                 arena_runs(summary, "radius_sweep", RADIUS_SWEEP_AGENTS, ARENA_RADII_COMPACT),
                 out / "A2-arena-compact.png",
-                columns=3,
+                columns=4,
+                width=ARENA_WIDTH_IN,
+                text=ARENA_TEXT_PT,
+                key_room=ARENA_KEY_ROOM_IN,
             ),
-            "Final positions in the static-goal scenario (S1) for a 150-agent swarm at three "
+            "Final positions in the static-goal scenario (S1) for a 150-agent swarm at four "
             "radii, same seed. At $r = 5$ the field reaches 6 % of the swarm and nobody moves; "
             "at $r = 10$ most of it arrives; at $r = 15$ all of it does.",
         )
@@ -377,13 +385,17 @@ def main() -> None:
             add_figure(
                 lines,
                 figures.arena_panels(
-                    arena_runs(summary, "obstacles", OBSTACLE_AGENTS, OBSTACLE_ARENA_RADII_COMPACT),
+                    arena_runs(
+                        summary, "obstacles", RADIUS_SWEEP_AGENTS, OBSTACLE_ARENA_RADII_COMPACT
+                    ),
                     out / "A3-arena-obstacles-compact.png",
-                    columns=3,
+                    columns=4,
                     key=False,
+                    width=ARENA_WIDTH_IN,
+                    text=ARENA_TEXT_PT,
                 ),
-                "Final positions in the obstacle scenario (S3) for 300 agents in the S-corridor "
-                "at three radii, same key as above.",
+                "Final positions in the obstacle scenario (S3) for 150 agents in the S-corridor "
+                "at four radii, same key as above.",
             )
 
     if have("ablations_moving"):
@@ -400,6 +412,7 @@ def main() -> None:
                 out / "A5-adaptivity-compact.png",
                 cases=ADAPTIVITY_LABELS,
                 drift_at=1000,
+                height=ADAPTIVITY_HEIGHT_IN,
             ),
             "Near-goal fraction over a run whose goal starts drifting at step 1000, 300 agents "
             "at radius 15. Bands are 95 % intervals over seeds.",
